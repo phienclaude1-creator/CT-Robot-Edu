@@ -1,4 +1,5 @@
 import { resolveBuildApiUrl, BUILD_API_MISSING_MESSAGE } from "./apiBase.js";
+import { getCachedBuild, saveCachedBuild } from "./firmware/buildCache.js";
 
 /* =====================================================
    BIÊN DỊCH SKETCH
@@ -146,18 +147,45 @@ export async function compileSketch(code, onLog, fqbn) {
   if (typeof code !== "string" || !code.trim()) throw new Error("Chưa có mã Arduino để biên dịch.");
   if (!fqbn) throw new Error("Chưa chọn cấu hình board/FQBN để biên dịch.");
 
-  const url = resolveBuildApiUrl();
-  if (import.meta.env?.DEV) {
-    let response;
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, fqbn }),
-      });
-    } catch (_) { throw new Error(BUILD_API_MISSING_MESSAGE); }
-    return readBuildResponse(response, onLog, { requireArtifact: true });
+  const cachedBuild = await getCachedBuild(code, fqbn);
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const localDevelopment = Boolean(import.meta.env?.DEV);
+
+  // In local development, /api/compile is served by the local Vite middleware.
+  // It must still be tried while the Internet is offline: Arduino CLI/toolchains
+  // may already be installed on this computer and can compile without Internet.
+  if (!localDevelopment && offline) {
+    if (!cachedBuild) {
+      throw new Error("Đang ngoại tuyến và chưa có bản build đã lưu cho đúng chương trình/board này. Hãy kết nối Internet một lần, biên dịch thành công rồi mới có thể nạp lại offline.");
+    }
+    onLog?.("📦 Đang ngoại tuyến: sử dụng file firmware đã lưu trong bộ nhớ trình duyệt (đúng mã nguồn và board).");
+    return { ...cachedBuild, fromCache: true };
   }
 
-  return compileThroughJobApi(url, code, fqbn, onLog);
+  const url = resolveBuildApiUrl();
+  try {
+    let result;
+    if (localDevelopment) {
+      let response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, fqbn }),
+        });
+      } catch (_) { throw new Error("Không kết nối được bộ biên dịch cục bộ. Kiểm tra CHAY_CT_ROBOT_EDU đang chạy và Arduino CLI/toolchain đã được cài."); }
+      result = await readBuildResponse(response, onLog, { requireArtifact: true });
+    } else {
+      result = await compileThroughJobApi(url, code, fqbn, onLog);
+    }
+    const cached = await saveCachedBuild(code, fqbn, result);
+    if (cached) onLog?.("💾 Đã lưu bản firmware vào bộ nhớ trình duyệt để có thể nạp lại khi offline.");
+    return result;
+  } catch (error) {
+    if (cachedBuild) {
+      onLog?.(`⚠ Không thể build bằng ${localDevelopment ? "Arduino CLI cục bộ" : "dịch vụ trực tuyến"} (${error.message || error}). Dùng artifact đã lưu trước đó vì mã nguồn và board khớp chính xác.`);
+      return { ...cachedBuild, fromCache: true };
+    }
+    throw error;
+  }
 }

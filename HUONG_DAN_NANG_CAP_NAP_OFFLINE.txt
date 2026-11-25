@@ -1,0 +1,38 @@
+HUONG DAN CAP NHAT CT ROBOT EDU - NAP OFFLINE
+
+1. CAC FILE DA DUOC CAP NHAT
+- src/uploader.js
+- src/compiler.js
+- src/firmware/buildCache.js (file moi)
+- src/main.jsx
+- public/sw.js (file moi)
+- tests/avrOfflineUploader.test.js (file moi)
+- tests/buildCache.test.js (file moi)
+- tests/compilerOfflineCache.test.js (file moi)
+
+2. NEU DANG DUNG WEBSITE NETLIFY
+- Cap nhat cac file tren vao repository GitHub nhanh main.
+- Commit va push. Netlify se tu dong deploy.
+- Mo website khi co Internet; doi Service Worker cai dat xong.
+- Bien dich thanh cong mot lan cho tung chuong trinh va tung board. Artifact duoc luu trong IndexedDB.
+- Khi mat Internet, mo lai website da duoc cache hoac giu tab dang mo. Chon dung board, bam Nap. Ung dung chi dung artifact neu generated source va FQBN khop chinh xac.
+- Neu sua block/code hoac doi board, can build online mot lan de tao artifact cache moi.
+
+3. NEU CHAY LOCAL PREVIEW VA MUON BUILD SOURCE MOI KHI OFFLINE
+- Khi co Internet, chay npm ci.
+- Cai Arduino CLI va core cua board can dung. Vi du AVR: arduino-cli core update-index; arduino-cli core install arduino:avr.
+- Voi ESP32/STM32, cai core tuong ung va tai thu vien can thiet truoc.
+- Khi offline, chay CHAY_CT_ROBOT_EDU.bat (Windows) hoac CHAY_CT_ROBOT_EDU.sh (Linux/macOS). Vite local API se dung Arduino CLI da cai tren may.
+- Neu chua cai toolchain/core, local preview khong the build source moi khi offline.
+
+4. NAP ARDUINO NANO/UNO
+- Dong Arduino Serial Monitor va moi ung dung dang chiem COM.
+- Dung cap USB truyen du lieu; Chrome/Edge; website HTTPS hoac localhost.
+- Bo nap thu DTR, sau do RTS; Nano moi thu 115200 baud, Nano bootloader cu thu 57600 baud truoc.
+- Neu phan cung khong co Auto Reset, lam theo hop thoai: nhan va tha RESET roi bam OK ngay.
+- Sau khi ghi, bo nap doc lai Flash de xac minh.
+
+5. GIOI HAN
+- Nạp USB khong can Internet neu da co HEX/BIN.
+- Build offline source moi tren Netlify khong the thuc hien neu khong co Internet; can artifact cache hoac local Arduino CLI/toolchain.
+- Chua thay the thu nghiem voi Arduino Nano that. Neu van loi, gui nhat ky moi sau cac dong thu DTR/RTS va manual reset.

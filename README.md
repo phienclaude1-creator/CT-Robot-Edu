@@ -83,7 +83,7 @@ Sau khi lưu biến môi trường, chạy **Deploy site → Clear cache and dep
 5. Khi workflow hoàn tất, Netlify tự lấy file build và trình duyệt nạp qua USB.
 6. Sau đó thử ESP32 và STM32 trên đúng board thật, dây nối và chế độ BOOT được hướng dẫn.
 
-Nếu báo `GitHub Actions chưa được cấu hình`, kiểm tra các biến Netlify và deploy lại. Nếu báo 401/403, kiểm tra token, repository access và Actions Read/Write. Nếu báo 404, kiểm tra `GH_OWNER`, `GH_REPO`, tên workflow và việc workflow đã nằm trên default branch.
+Nếu báo `GitHub Actions chưa được cấu hình`, kiểm tra các biến Netlify và deploy lại. Nếu báo 401/403, kiểm tra token, repository access và Actions Read/Write. Nếu báo 404, kiểm tra `GH_OWNER`, `GH_REPO`, tên workflow và việc workflow đã nằm trên default branch. Nếu báo run không thuộc workflow, phiên bản hiện tại xác minh cả `workflow_id`, sự kiện `workflow_dispatch` và đường dẫn workflow do GitHub trả về; đặt `GH_WORKFLOW_FILE` thành `ct-robot-build.yml` (chỉ tên file, không bắt buộc thêm `.github/workflows/`) và cập nhật file workflow trên nhánh `GH_REF`.
 
 ## 4. Cách dịch vụ hoạt động
 
@@ -151,3 +151,37 @@ npm run build
 ## 9. Giới hạn kiểm thử
 
 Kiểm thử tự động có thể xác minh API dispatch/polling, nén mã nguồn, parser artifact ZIP, parser bootloader và build frontend. Không thể xác minh thay cho board thật các điều kiện điện/USB như DTR/RTS, chân BOOT0, nguồn 3,3 V, dây TX/RX, phiên bản ROM bootloader, hoặc reset trên từng clone. Trước khi phát hành chính thức cần thử trực tiếp từng mẫu board trong bảng.
+
+## Nạp lại chương trình khi không có Internet (Offline)
+
+Phiên bản này lưu file firmware đã biên dịch thành công trong IndexedDB của trình duyệt. Cache được khóa theo **toàn bộ mã nguồn C++ sinh ra + FQBN của board**; vì vậy chỉ dùng lại file HEX/BIN khi chương trình và cấu hình board khớp chính xác.
+
+Cách sử dụng:
+1. Khi còn Internet, mở CT ROBOT EDU và biên dịch/nạp thành công ít nhất một lần cho từng board/chương trình cần dùng offline.
+2. Trình duyệt tự lưu artifact và đăng ký Service Worker để cache ứng dụng cùng các tài nguyên cùng nguồn sau lần truy cập đầu.
+3. Khi mất Internet, mở lại website đã được cache (hoặc giữ tab ứng dụng đang mở), chọn đúng board và nhấn Nạp. Ứng dụng lấy artifact đã lưu và nạp qua Web Serial; GitHub Actions không được gọi.
+4. Nếu thay đổi chương trình hoặc FQBN, cần kết nối Internet và build một lần để tạo cache mới.
+
+Giới hạn: GitHub Actions vẫn là nơi biên dịch C++ ở lần đầu. Không thể biên dịch source C++ mới hoàn toàn offline với toolchain này nếu chưa có một toolchain cục bộ hoặc WebAssembly. Nạp qua USB sau khi có artifact thì không cần Internet.
+
+## Cải thiện nạp Arduino Nano/UNO offline
+
+Bộ nạp AVR hiện thực hiện các bước:
+- Chọn baudrate theo board: Nano mới 115200; Nano bootloader cũ 57600; có thử tốc độ còn lại để tương thích clone.
+- Phát xung reset DTR riêng, sau đó thử RTS riêng; không kéo cả hai đường đồng thời.
+- Chờ bootloader khởi động, đồng bộ STK500v1 nhiều lần, đọc chữ ký ATmega328P.
+- Ghi theo trang Flash và đọc lại từng trang để xác minh.
+- Nếu Auto Reset không hoạt động, yêu cầu người dùng nhấn/thả RESET đúng thời điểm rồi thử đồng bộ thủ công.
+- Nhật ký hiển thị baudrate, VID/PID USB nếu trình duyệt cung cấp và bước đang chạy.
+
+Yêu cầu: dùng Chrome/Edge trên máy tính, website HTTPS hoặc localhost, cáp USB dữ liệu và đóng Serial Monitor/ứng dụng khác đang chiếm cổng COM. Web Serial không thể vượt qua driver/USB-UART bị lỗi hoặc bootloader đã hỏng.
+
+### Chạy offline bằng bản local preview
+
+Nếu muốn **biên dịch source mới khi hoàn toàn không có Internet**, máy tính cần được chuẩn bị toolchain từ trước:
+1. Khi còn Internet, chạy `npm ci` để cài các thư viện giao diện.
+2. Cài Arduino CLI và core AVR một lần (ví dụ: `arduino-cli core update-index` và `arduino-cli core install arduino:avr`). Với ESP32/STM32 cần cài thêm core tương ứng và đúng phiên bản mà dự án sử dụng.
+3. Khởi động `CHAY_CT_ROBOT_EDU.bat` (Windows) hoặc `CHAY_CT_ROBOT_EDU.sh` (Linux/macOS). Vite middleware gọi Arduino CLI cục bộ nên có thể biên dịch offline nếu core/thư viện đã có trong máy.
+4. Nạp bằng Web Serial không cần Internet. Dùng Chrome/Edge và mở `http://127.0.0.1:5173`.
+
+Nếu không cài toolchain local, chế độ offline của bản Netlify chỉ nạp lại artifact đã được build và lưu trước đó; không thể tạo firmware mới từ source C++ chỉ bằng trình duyệt.

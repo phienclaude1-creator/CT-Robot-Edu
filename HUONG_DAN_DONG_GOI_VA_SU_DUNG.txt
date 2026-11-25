@@ -44,3 +44,11 @@ Lưu biến môi trường và deploy lại Netlify (Clear cache and deploy site
 Không cần VPS hoặc Docker host. GitHub Actions standard runners miễn phí cho repository công khai; GitHub Free hiện có 2.000 phút/tháng cho repository riêng tư. Kiểm tra Billing/Actions usage vì hạn mức có thể thay đổi. Netlify và GitHub vẫn áp dụng hạn mức riêng của từng gói.
 
 Lưu ý: Không đưa GH_ACTIONS_TOKEN vào frontend, không đặt tên biến có tiền tố VITE_, không commit token lên GitHub. Xem README.md để biết chi tiết kỹ thuật và giới hạn board.
+
+NAP OFFLINE
+- Can mo website it nhat mot lan khi co Internet de Service Worker cache giao dien.
+- Bien dich thanh cong mot lan cho dung chuong trinh va dung board. Firmware se duoc luu trong IndexedDB.
+- Khi offline, mo lai ung dung da cache va bam Nap. Ung dung dung HEX/BIN da luu neu ma nguon va FQBN khop chinh xac.
+- Neu sua chuong trinh hoac doi board, can co Internet de bien dich va cap nhat cache moi.
+- Nap qua USB sau khi da co artifact khong can Internet.
+- Arduino Nano/UNO: phan mem thu reset DTR, RTS, baudrate theo profile va huong dan nhan RESET thu cong neu board khong co Auto Reset.
