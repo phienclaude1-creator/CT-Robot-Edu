@@ -1,0 +1,135 @@
+name: CT ROBOT EDU - Compile sketch
+run-name: CT Build ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Unique request identifier
+        required: true
+        type: string
+      fqbn:
+        description: Arduino CLI board FQBN
+        required: true
+        type: string
+      code_gzip_b64:
+        description: Gzip-compressed sketch source (base64)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ct-robot-edu-build-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    name: Compile firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out compiler files
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.x"
+
+      - name: Select toolchain family
+        id: target
+        shell: bash
+        env:
+          FQBN: ${{ inputs.fqbn }}
+        run: |
+          set -euo pipefail
+          case "$FQBN" in
+            arduino:avr:*) echo "family=avr" >> "$GITHUB_OUTPUT" ;;
+            esp32:esp32:*) echo "family=esp32" >> "$GITHUB_OUTPUT" ;;
+            STMicroelectronics:stm32:*) echo "family=stm32" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported FQBN: $FQBN" >&2; exit 1 ;;
+          esac
+
+      - name: Restore Arduino core cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-${{ runner.os }}-${{ steps.target.outputs.family }}-cores-v1
+
+      - name: Configure Arduino CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.arduino15" "$HOME/Arduino/libraries" "$HOME/.arduino15/staging"
+          cat > "$HOME/.arduino15/arduino-cli.yaml" <<EOF_CONFIG
+          board_manager:
+            additional_urls:
+              - https://espressif.github.io/arduino-esp32/package_esp32_index.json
+              - https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+          directories:
+            data: $HOME/.arduino15
+            downloads: $HOME/.arduino15/staging
+            user: $HOME/Arduino
+          logging:
+            level: warn
+          EOF_CONFIG
+          arduino-cli version
+          arduino-cli core update-index
+
+      - name: Install only the selected board core
+        shell: bash
+        env:
+          BOARD_FAMILY: ${{ steps.target.outputs.family }}
+        run: |
+          set -euo pipefail
+          case "$BOARD_FAMILY" in
+            avr)
+              arduino-cli core install arduino:avr
+              ;;
+            esp32)
+              arduino-cli core install esp32:esp32
+              arduino-cli lib install ESP32Servo
+              ;;
+            stm32)
+              arduino-cli core install STMicroelectronics:stm32
+              ;;
+          esac
+
+      - name: Decode sketch and run compiler
+        id: build
+        continue-on-error: true
+        shell: bash
+        env:
+          FQBN: ${{ inputs.fqbn }}
+          CODE_GZIP_B64: ${{ inputs.code_gzip_b64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p build-input
+          printf '%s' "$CODE_GZIP_B64" | base64 --decode | gzip --decompress > build-input/ct_robot.ino
+          node scripts/run-github-build.mjs
+
+      - name: Upload build result for Netlify
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct-build-result
+          path: build-result.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Mark failed compilation
+        if: steps.build.outcome == 'failure'
+        shell: bash
+        run: exit 1

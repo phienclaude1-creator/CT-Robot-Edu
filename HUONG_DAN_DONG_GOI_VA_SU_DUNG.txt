@@ -1,0 +1,46 @@
+CT ROBOT EDU – CÀI ĐẶT VÀ TRIỂN KHAI NETLIFY + GITHUB ACTIONS
+
+1. Chuẩn bị
+- Tài khoản GitHub và Netlify.
+- Trình duyệt Chrome hoặc Edge trên máy tính.
+- Board và cáp USB truyền dữ liệu.
+
+2. Đưa mã nguồn lên GitHub
+- Tạo repository (khuyến nghị Private).
+- Giải nén toàn bộ ZIP và push toàn bộ mã nguồn lên nhánh mặc định, ví dụ main.
+- Đảm bảo .github/workflows/ct-robot-build.yml đã có trên nhánh mặc định.
+
+3. Tạo GitHub Fine-grained token
+- GitHub Settings > Developer settings > Personal access tokens > Fine-grained tokens.
+- Chỉ cấp quyền truy cập repository CT ROBOT EDU.
+- Repository permissions: Actions = Read and write.
+- Không cấp quyền không cần thiết.
+
+4. Cấu hình Netlify Environment Variables
+GH_ACTIONS_TOKEN = GitHub fine-grained token
+GH_OWNER = tài khoản/tổ chức GitHub
+GH_REPO = tên repository (không có .git)
+GH_WORKFLOW_FILE = ct-robot-build.yml
+GH_REF = main (phải là nhánh mặc định có workflow)
+CT_BUILD_ALLOWED_ORIGIN = https://ten-site.netlify.app (tùy chọn)
+
+Lưu biến môi trường và deploy lại Netlify (Clear cache and deploy site).
+
+5. Kiểm tra
+- Mở website bằng Chrome/Edge qua HTTPS.
+- Chọn board Arduino UNO/Nano và tạo chương trình LED nhấp nháy.
+- Bấm Nạp chương trình, chọn cổng USB/COM khi được yêu cầu.
+- Mở GitHub > repository > Actions để xem workflow biên dịch.
+- Khi build xong, Netlify tự tải file kết quả và trình duyệt nạp qua USB.
+
+6. Lỗi thường gặp
+- Chưa cấu hình GH_ACTIONS_TOKEN/GH_OWNER/GH_REPO: kiểm tra biến môi trường và deploy lại.
+- HTTP 401/403: token sai hoặc thiếu Actions Read/Write.
+- HTTP 404: sai owner/repo/workflow hoặc workflow chưa có trên default branch.
+- Bộ build đang bận: đợi lượt hiện tại xong rồi thử lại.
+- FQBN không hỗ trợ: kiểm tra board đang chọn trong danh sách được hỗ trợ.
+
+7. Chi phí
+Không cần VPS hoặc Docker host. GitHub Actions standard runners miễn phí cho repository công khai; GitHub Free hiện có 2.000 phút/tháng cho repository riêng tư. Kiểm tra Billing/Actions usage vì hạn mức có thể thay đổi. Netlify và GitHub vẫn áp dụng hạn mức riêng của từng gói.
+
+Lưu ý: Không đưa GH_ACTIONS_TOKEN vào frontend, không đặt tên biến có tiền tố VITE_, không commit token lên GitHub. Xem README.md để biết chi tiết kỹ thuật và giới hạn board.

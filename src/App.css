@@ -1,0 +1,1492 @@
+/* =========================================================
+   CT ROBOT EDU
+   APP.CSS - GIAO DIỆN TẦNG 1
+   ESP32 DevKit + L298N + 2 động cơ
+========================================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family:
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* =========================================================
+   APP
+========================================================= */
+
+.app {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* =========================================================
+   TOP BAR
+========================================================= */
+
+.topbar {
+  height: 64px;
+  min-height: 64px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 18px;
+
+  background: #ffffff;
+  border-bottom: 1px solid #dbe2ea;
+
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.06);
+
+  z-index: 20;
+}
+
+/* Logo */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  background: #2563eb;
+
+  color: white;
+
+  font-size: 23px;
+
+  box-shadow:
+    0 3px 8px rgba(37, 99, 235, 0.25);
+}
+
+.brand div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand b {
+  font-size: 17px;
+  line-height: 20px;
+}
+
+.brand span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* =========================================================
+   DEVICE AREA
+========================================================= */
+
+.device {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.device label {
+  font-size: 12px;
+  color: #64748b;
+  margin-left: 8px;
+}
+
+.device select {
+  height: 34px;
+
+  padding: 0 28px 0 10px;
+
+  border: 1px solid #cbd5e1;
+
+  border-radius: 7px;
+
+  background: white;
+
+  color: #0f172a;
+
+  font-size: 13px;
+
+  outline: none;
+
+  cursor: pointer;
+}
+
+.device select:focus {
+  border-color: #2563eb;
+
+  box-shadow:
+    0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.main {
+  flex: 1;
+
+  min-height: 0;
+
+  /* Màn hình thấp: cuộn dọc để vẫn thấy khung mô phỏng. */
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #e2e8f0;
+}
+
+/* =========================================================
+   TOP WORK AREA
+   Blockly + Arduino code
+========================================================= */
+
+.top-workspace {
+  flex: 1 1 0;
+  height: 0;
+
+  /* tiêu đề 54px + thanh trợ lý + >= 330px cho Blockly (đủ chỗ cho
+     cụm zoom + thùng rác ở góc phải dưới) */
+  min-height: 340px;
+
+  display: flex;
+
+  overflow: hidden;
+
+  background: #e2e8f0;
+}
+
+/* =========================================================
+   BLOCKLY PANEL
+========================================================= */
+
+.workspace-panel {
+  flex: 1;
+
+  min-width: 350px;
+
+  display: flex;
+  flex-direction: column;
+
+  background: white;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   CODE PANEL
+========================================================= */
+
+.code-panel {
+  width: 390px;
+  min-width: 280px;
+  max-width: 55%;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #0f172a;
+
+  color: #e2e8f0;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   PANEL TITLE
+========================================================= */
+
+.panel-title {
+  height: 54px;
+  min-height: 54px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 12px 0 16px;
+
+  border-bottom: 1px solid #dbe2ea;
+
+  background: #ffffff;
+}
+
+.panel-title > div:first-child {
+  display: flex;
+  flex-direction: column;
+
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.panel-title b {
+  font-size: 12px;
+
+  letter-spacing: 0.4px;
+
+  color: #334155;
+}
+
+.panel-title span {
+  font-size: 11px;
+
+  color: #94a3b8;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+/* Code panel title */
+
+.code-panel .panel-title {
+  background: #111827;
+
+  border-bottom-color: #334155;
+}
+
+.code-panel .panel-title b {
+  color: #e2e8f0;
+}
+
+.code-panel .panel-title span {
+  color: #94a3b8;
+}
+
+/* =========================================================
+   BUTTON
+========================================================= */
+
+button {
+  border: 1px solid #cbd5e1;
+
+  background: #ffffff;
+
+  color: #334155;
+
+  border-radius: 7px;
+
+  height: 32px;
+
+  padding: 0 11px;
+
+  font-size: 12px;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+button:hover {
+  background: #f8fafc;
+
+  border-color: #94a3b8;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+.actions {
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+}
+
+/* Code button */
+
+.code-panel button {
+  background: #2563eb;
+
+  color: white;
+
+  border-color: #2563eb;
+}
+
+.code-panel button:hover {
+  background: #1d4ed8;
+
+  border-color: #1d4ed8;
+}
+
+/* =========================================================
+   BLOCKLY
+========================================================= */
+
+.blockly-host {
+  flex: 1 1 0;
+
+  min-height: 200px;
+
+  width: 100%;
+
+  position: relative;
+
+  overflow: hidden;
+}
+
+/*
+Blockly đôi khi tạo SVG lớn hơn vùng chứa.
+*/
+
+.blocklySvg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.blocklyMainBackground {
+  stroke: none !important;
+}
+
+.blocklyToolboxDiv {
+  background: #f8fafc !important;
+
+  border-right: 1px solid #dbe2ea;
+
+  box-shadow:
+    2px 0 5px rgba(15, 23, 42, 0.03);
+}
+
+.blocklyTreeRow {
+  height: 38px !important;
+
+  line-height: 38px !important;
+
+  margin-bottom: 2px;
+
+  border-radius: 5px;
+
+  cursor: pointer;
+}
+
+.blocklyTreeRow:hover {
+  background: #e2e8f0 !important;
+}
+
+.blocklyTreeSelected {
+  background: #dbeafe !important;
+}
+
+.blocklyTreeLabel {
+  font-size: 13px !important;
+}
+
+/* Blockly flyout */
+
+.blocklyFlyoutBackground {
+  fill: #ffffff !important;
+
+  fill-opacity: 0.98 !important;
+}
+
+/* =========================================================
+   CODE AREA
+========================================================= */
+
+.code {
+  flex: 1;
+
+  min-height: 0;
+
+  margin: 0;
+
+  padding: 16px;
+
+  overflow: auto;
+
+  background: #0f172a;
+
+  color: #dbeafe;
+
+  font-family:
+    "Cascadia Code",
+    "Consolas",
+    "Courier New",
+    monospace;
+
+  font-size: 13px;
+
+  line-height: 1.6;
+
+  white-space: pre;
+
+  tab-size: 2;
+}
+
+.code code {
+  font-family: inherit;
+}
+
+/* Scrollbar code */
+
+.code::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.code::-webkit-scrollbar-track {
+  background: #111827;
+}
+
+.code::-webkit-scrollbar-thumb {
+  background: #475569;
+
+  border-radius: 5px;
+}
+
+.code::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* =========================================================
+   SIMULATOR AREA
+========================================================= */
+
+.simulator-panel {
+  height: 360px;
+
+  flex-shrink: 0;
+
+  min-height: 220px;
+
+  max-height: 70vh;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #ffffff;
+
+  border-top: 1px solid #cbd5e1;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   RESIZE BAR
+========================================================= */
+
+.simulator-resizer {
+  height: 8px;
+
+  min-height: 8px;
+
+  background: #cbd5e1;
+
+  cursor: row-resize;
+
+  position: relative;
+
+  z-index: 10;
+}
+
+.simulator-resizer:hover {
+  background: #94a3b8;
+}
+
+.simulator-resizer::before {
+  content: "";
+
+  position: absolute;
+
+  left: 50%;
+
+  top: 3px;
+
+  transform: translateX(-50%);
+
+  width: 45px;
+
+  height: 2px;
+
+  border-radius: 2px;
+
+  background: #64748b;
+}
+
+/* =========================================================
+   SIMULATOR
+========================================================= */
+
+.simulator {
+  flex: 1;
+
+  min-height: 0;
+
+  display: flex;
+
+  flex-direction: column;
+
+  overflow: hidden;
+
+  background: #f8fafc;
+}
+
+/* =========================================================
+   SIMULATOR HEADER
+========================================================= */
+
+.simulator-header {
+  height: 48px;
+
+  min-height: 48px;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  padding: 0 14px;
+
+  border-bottom: 1px solid #dbe2ea;
+
+  background: #ffffff;
+}
+
+.simulator-header > div:first-child {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 2px;
+}
+
+.simulator-header b {
+  font-size: 13px;
+
+  color: #334155;
+}
+
+.simulator-header span {
+  font-size: 11px;
+
+  color: #94a3b8;
+}
+
+.sim-status {
+  font-size: 12px;
+
+  font-weight: 600;
+
+  padding: 5px 9px;
+
+  border-radius: 20px;
+
+  background: #f1f5f9;
+}
+
+/* =========================================================
+   SIMULATOR CANVAS
+========================================================= */
+
+.simulator-canvas {
+  flex: 1;
+
+  min-height: 0;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 8px;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      circle at center,
+      #ffffff 0,
+      #f8fafc 70%
+    );
+}
+
+.simulator-canvas canvas {
+  display: block;
+
+  max-width: 100%;
+
+  max-height: 100%;
+
+  width: auto;
+
+  height: auto;
+
+  border: 1px solid #cbd5e1;
+
+  border-radius: 7px;
+
+  background: #f8fafc;
+
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* =========================================================
+   SIMULATOR INFO
+========================================================= */
+
+.simulator-info {
+  height: 42px;
+
+  min-height: 42px;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 14px;
+
+  padding: 0 12px;
+
+  background: #ffffff;
+
+  border-top: 1px solid #dbe2ea;
+
+  font-size: 12px;
+
+  color: #64748b;
+}
+
+.simulator-info b {
+  color: #0f172a;
+}
+
+.simulator-info input[type="range"] {
+  width: 120px;
+
+  cursor: pointer;
+}
+
+.simulator-info button {
+  margin-left: auto;
+
+  height: 29px;
+}
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.footer {
+  height: 46px;
+
+  min-height: 46px;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  padding: 0 14px;
+
+  background: #ffffff;
+
+  border-top: 1px solid #dbe2ea;
+
+  z-index: 15;
+}
+
+.footer > div:first-child {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  font-size: 12px;
+
+  color: #64748b;
+}
+
+.dot {
+  width: 8px;
+
+  height: 8px;
+
+  border-radius: 50%;
+
+  background: #22c55e;
+
+  box-shadow:
+    0 0 0 3px rgba(34, 197, 94, 0.12);
+}
+
+.footer-actions {
+  display: flex;
+
+  gap: 7px;
+}
+
+.footer button {
+  height: 31px;
+}
+
+.footer .secondary {
+  background: #f8fafc;
+}
+
+.footer .primary {
+  background: #2563eb;
+
+  color: white;
+
+  border-color: #2563eb;
+}
+
+.footer .primary:hover {
+  background: #1d4ed8;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1000px) {
+
+  .code-panel {
+    width: 320px;
+  }
+
+  .device label {
+    display: none;
+  }
+
+}
+
+@media (max-width: 800px) {
+
+  .topbar {
+    padding: 0 10px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .device select {
+    max-width: 150px;
+  }
+
+  .code-panel {
+    width: 300px;
+  }
+
+}
+
+@media (max-width: 650px) {
+
+  /*
+   Trên màn hình nhỏ:
+   Blockly và code chuyển thành 2 hàng.
+  */
+
+  .top-workspace {
+    flex-direction: column;
+  }
+
+  .workspace-panel {
+    min-height: 250px;
+  }
+
+  .code-panel {
+    width: 100%;
+    max-width: none;
+
+    height: 220px;
+
+    min-height: 180px;
+  }
+
+  .simulator-panel {
+    height: 280px;
+  }
+
+}
+
+/* =========================================================
+   SELECTION
+========================================================= */
+
+::selection {
+  background: #bfdbfe;
+
+  color: #0f172a;
+}
+
+/* =========================================================
+   SCROLLBAR
+========================================================= */
+
+*::-webkit-scrollbar {
+  width: 8px;
+
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+
+  border-radius: 5px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+/* =========================================================
+   TẦNG 2 - HARDWARE CONFIGURATION
+========================================================= */
+.hardware-bar {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #dbe2ea;
+}
+
+.hardware-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 235px;
+  gap: 1px;
+}
+
+.hardware-title b { font-size: 12px; }
+.hardware-title span { font-size: 11px; color: #64748b; }
+.hardware-bar select {
+  height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 0 9px;
+  background: white;
+}
+.pin-summary {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #475569;
+  font-size: 11px;
+}
+.hardware-config {
+  background: white;
+  border-bottom: 1px solid #dbe2ea;
+  padding: 0 16px;
+}
+.hardware-config summary {
+  cursor: pointer;
+  padding: 7px 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hardware-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 0 0 9px;
+}
+.hardware-grid > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  font-size: 11px;
+}
+.hardware-grid > div > b { width: 100%; }
+.hardware-grid label { color: #64748b; }
+.hardware-grid input {
+  width: 54px;
+  height: 25px;
+  margin-left: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: white;
+}
+@media (max-width: 900px) {
+  .pin-summary { display: none; }
+  .hardware-grid { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+}
+@media (max-width: 650px) {
+  .hardware-bar { flex-wrap: wrap; }
+  .hardware-title { min-width: 0; flex: 1; }
+  .hardware-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== Nhật ký biên dịch & nạp ===== */
+.log-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 60px;
+  z-index: 60;
+  width: min(460px, calc(100vw - 32px));
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  background: #0b1220;
+  color: #e2e8f0;
+  font-size: 12.5px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
+}
+
+.log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #111a2e;
+  border-bottom: 1px solid #1e293b;
+  cursor: pointer;
+  user-select: none;
+}
+
+.log-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.log-status {
+  color: #94a3b8;
+}
+
+.log-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #64748b;
+}
+.log-dot-running { background: #38bdf8; box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); animation: log-pulse 1.4s infinite; }
+.log-dot-success { background: #22c55e; }
+.log-dot-error { background: #ef4444; }
+
+@keyframes log-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.log-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.log-badge-error { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+.log-badge-warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+
+.log-actions {
+  display: flex;
+  gap: 6px;
+}
+.log-actions button {
+  padding: 3px 10px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.log-actions button:hover:not(:disabled) { background: #1e293b; }
+.log-actions button:disabled { opacity: 0.4; cursor: default; }
+
+.log-body {
+  max-height: min(260px, 40vh);
+  overflow: auto;
+  padding: 6px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 36px 84px 1fr;
+  gap: 8px;
+  padding: 2px 12px;
+  line-height: 1.55;
+}
+.log-line:hover { background: rgba(148, 163, 184, 0.06); }
+
+.log-no {
+  color: #475569;
+  text-align: right;
+}
+
+.log-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-align: center;
+}
+.log-tag-error { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.log-tag-warning { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+.log-tag-success { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+.log-tag-step { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+.log-tag-info { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+
+.log-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-line-error .log-text { color: #fecaca; }
+.log-line-warning .log-text { color: #fde68a; }
+.log-line-success .log-text { color: #bbf7d0; }
+
+.log-cursor { color: #64748b; animation: log-blink 1s steps(2, start) infinite; }
+@keyframes log-blink { to { visibility: hidden; } }
+
+@media (max-width: 600px) {
+  .log-line { grid-template-columns: 1fr; gap: 2px; }
+  .log-no { display: none; }
+}
+
+
+/* ===== Chọn phần cứng trước khi lập trình ===== */
+.active-board-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+}
+.active-board-label small {
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.active-board-label strong {
+  max-width: 230px;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-change-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.board-change-button:hover { background: #dbeafe; }
+
+.hardware-setup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 22px;
+  background: rgba(15, 23, 42, .72);
+  backdrop-filter: blur(5px);
+}
+.hardware-setup-dialog {
+  width: min(1050px, 100%);
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid #dbeafe;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(2, 6, 23, .32);
+}
+.hardware-setup-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.hardware-setup-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  border-radius: 14px;
+  background: #eff6ff;
+  font-size: 28px;
+}
+.hardware-setup-heading h1 {
+  margin: 0 0 5px;
+  color: #0f172a;
+  font-size: 23px;
+}
+.hardware-setup-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+.hardware-choice-group { margin: 16px 0; }
+.hardware-choice-group h2 {
+  margin: 0 0 9px;
+  color: #334155;
+  font-size: 13px;
+  letter-spacing: .02em;
+}
+.hardware-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.hardware-choice-card {
+  position: relative;
+  display: flex;
+  min-height: 82px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 12px 12px 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.hardware-choice-card:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+.hardware-choice-card.selected {
+  border: 2px solid #2563eb;
+  padding: 11px 11px 11px 37px;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, .08);
+}
+.hardware-choice-card strong { font-size: 12px; line-height: 1.35; }
+.hardware-choice-card small { color: #64748b; font-size: 10px; }
+.hardware-choice-check {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  color: #64748b;
+  font-size: 17px;
+}
+.hardware-choice-card.selected .hardware-choice-check {
+  color: #1d4ed8;
+  font-weight: 900;
+}
+.hardware-setup-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.hardware-setup-details > div { min-width: 0; }
+.hardware-setup-details strong { color: #1e3a8a; font-size: 13px; }
+.hardware-setup-details p {
+  margin: 4px 0;
+  color: #475569;
+  font-size: 11px;
+}
+.hardware-setup-details small { color: #64748b; font-size: 10px; }
+.hardware-setup-details label {
+  display: flex;
+  min-width: 150px;
+  flex-direction: column;
+  gap: 5px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+.hardware-setup-details select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #0f172a;
+}
+.hardware-setup-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #f59e0b;
+  border-radius: 5px;
+  background: #fffbeb;
+  color: #854d0e;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.hardware-setup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 18px;
+}
+.hardware-cancel-button,
+.hardware-confirm-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hardware-cancel-button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+}
+.hardware-confirm-button {
+  border: 1px solid #1d4ed8;
+  background: #2563eb;
+  color: white;
+}
+.hardware-confirm-button:hover { background: #1d4ed8; }
+
+@media (max-width: 900px) {
+  .hardware-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .hardware-setup-overlay { align-items: flex-start; padding: 10px; }
+  .hardware-setup-dialog { max-height: calc(100vh - 20px); padding: 16px; border-radius: 12px; }
+  .hardware-setup-heading h1 { font-size: 19px; }
+  .hardware-choice-grid { grid-template-columns: 1fr; }
+  .hardware-setup-details { align-items: stretch; flex-direction: column; }
+  .hardware-setup-details label { min-width: 0; }
+  .active-board-label { display: none; }
+  .board-change-button { padding: 0 7px; }
+}
+
+.device .port-input {
+  width: 112px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+}
+.device .port-input::placeholder { color: #94a3b8; }
+
+/* ===== Liên kết khối Blockly với mã Arduino ===== */
+.code-line {
+  display: block;
+  min-height: 1.6em;
+  margin: 0 -16px;
+  padding: 0 16px;
+  border-left: 3px solid transparent;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.code-line-highlighted {
+  color: #fff7cc;
+  background: rgba(14, 165, 233, 0.19);
+  border-left-color: #38bdf8;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.12);
+}
+
+.code-panel .panel-title span {
+  transition: color 120ms ease;
+}
+
+.hardware-config-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.hardware-config-actions small {
+  flex: 1 1 520px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hardware-config-actions button {
+  flex: 0 0 auto;
+  min-height: 30px;
+}
+
+@media (max-width: 700px) {
+  .hardware-config-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+/* Chuyển ngôn ngữ mã: C++ (Arduino) / Python (MicroPython) */
+
+.code-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-lang-switch {
+  display: inline-flex;
+}
+
+.code-panel .code-lang-switch button {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #cbd5e1;
+  border-radius: 0;
+}
+
+.code-panel .code-lang-switch button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.code-panel .code-lang-switch button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.code-panel .code-lang-switch button.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+
+/* =========================================================
+   ẨN / HIỆN KHU VỰC
+========================================================= */
+
+.panel-hidden { display: none !important; }
+
+.view-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 16px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #dbe2ea;
+}
+.view-bar-label { font-size: 12px; font-weight: 700; color: #475569; }
+.view-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: line-through;
+}
+.view-chip.on {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1e3a8a;
+  text-decoration: none;
+}
+.view-chip:hover { border-color: #3b82f6; }
+.view-chip-icon { font-size: 12px; }
+
+.panel-hide-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.panel-hide-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.hardware-bar .panel-hide-btn { margin-left: auto; }
+.code-panel .panel-hide-btn { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+.code-panel .panel-hide-btn:hover { background: #7f1d1d; border-color: #b91c1c; color: #fff; }
+
+/* Khi vùng lập trình bị ẩn, khu vực mã chiếm toàn bộ chiều ngang */
+.code-panel.code-panel-wide { flex: 1; width: auto; max-width: none; }
+
+/* Khi vùng lập trình và mã đều bị ẩn, mô phỏng chiếm toàn bộ chiều cao */
+.simulator-panel.simulator-panel-fill { flex: 1; height: auto; max-height: none; }
+
+
+/* =========================================================
+   SỬA BỐ CỤC: giữ thanh công cụ + khung mô phỏng ổn định
+========================================================= */
+.top-workspace > .workspace-panel,
+.top-workspace > .code-panel { min-height: 0; }
+.code-panel > .code { flex: 1 1 0; min-height: 0; overflow: auto; }
+.workspace-panel > .blockly-host { height: auto; }
+.simulator-panel { flex: 0 0 auto; min-height: 200px; }
+.simulator-resizer { flex: 0 0 8px; }
+.footer { flex-shrink: 0; }
