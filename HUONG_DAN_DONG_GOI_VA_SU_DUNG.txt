@@ -41,7 +41,7 @@ Lưu biến môi trường và deploy lại Netlify (Clear cache and deploy site
 - FQBN không hỗ trợ: kiểm tra board đang chọn trong danh sách được hỗ trợ.
 
 7. Chi phí
-Không cần VPS hoặc Docker host. GitHub Actions standard runners miễn phí cho repository công khai; GitHub Free hiện có 2.000 phút/tháng cho repository riêng tư. Kiểm tra Billing/Actions usage vì hạn mức có thể thay đổi. Netlify và GitHub vẫn áp dụng hạn mức riêng của từng gói.
+Không cần VPS hoặc Docker host. GitHub Actions standard runners miễn phí cho repository công khai; GitHub Free hiện có tối đa 20 job GitHub-hosted standard runners chạy đồng thời; compute cho repository riêng tư được tính theo included compute usage của gói và phần vượt mức có thể bị tính phí. Kiểm tra Billing/Actions usage vì hạn mức có thể thay đổi. Netlify và GitHub vẫn áp dụng hạn mức riêng của từng gói.
 
 Lưu ý: Không đưa GH_ACTIONS_TOKEN vào frontend, không đặt tên biến có tiền tố VITE_, không commit token lên GitHub. Xem README.md để biết chi tiết kỹ thuật và giới hạn board.
 

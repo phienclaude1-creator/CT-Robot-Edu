@@ -1,0 +1,36 @@
+CT ROBOT EDU - CAP NHAT BUILD SONG SONG
+
+MUC DICH
+- Bo concurrency group chung trong GitHub Actions workflow.
+- Moi yeu cau workflow_dispatch duoc phep chay doc lap theo mac dinh GitHub Actions.
+- Moi run co run ID, request ID, workspace va artifact rieng.
+- Netlify tiep tuc poll theo run ID da ky HMAC va tai artifact cua dung run.
+
+CAP NHAT
+1. Mo repository GitHub: tcbao2011-droid/test-for-importing.
+2. Giai nen goi cap nhat.
+3. Ghi de cac file dung duong dan trong repository, dac biet:
+   .github/workflows/ct-robot-build.yml
+   netlify/functions/compile.mjs
+4. Commit/push len nhanh main.
+5. Doi Netlify deploy xong neu co thay doi netlify/functions/compile.mjs.
+6. Khong can doi GH_ACTIONS_TOKEN hoac cac bien moi truong neu gia tri hien tai dang dung.
+
+KIEM TRA
+- Vao GitHub Actions, mo workflow CT ROBOT EDU - Compile sketch.
+- Gui hai yeu cau build tu hai trinh duyet/may tinh gan nhu cung luc.
+- Hai workflow run phai co hai Run ID khac nhau va co the o trang thai in_progress dong thoi neu tai khoan con runner.
+- Trong moi run, artifact ct-build-result duoc truy xuat theo run ID rieng. Khong dung artifact cua run khac.
+
+GIOI HAN
+- GitHub Actions mac dinh cho phep workflow run chay song song; workflow nay khong con concurrency group chung.
+- GitHub Free standard hosted runners: toi da 20 job dong thoi theo tai lieu GitHub tai thoi diem cap nhat.
+- Neu so job vuot so runner con trong, GitHub van de run o trang thai queued. Day la gioi han scheduler GitHub, khong phai hang doi tuan tu do CT ROBOT EDU tao.
+- Private repository su dung included compute usage theo goi; can theo doi Billing/Actions usage.
+- Khong co cach dam bao vo han nguoi dung build dong thoi ma khong them runner/ha tang.
+
+BAO MAT VA TINH DOC LAP
+- Giu GH_ACTIONS_TOKEN trong Netlify Functions, khong dua token vao frontend.
+- Khong them lai concurrency.group chung vao workflow.
+- Khong dung bien/artifact dung chung tren phia Netlify de chua ket qua build.
+- Khong chia se run ID giua nguoi dung; poll ID duoc ky HMAC.

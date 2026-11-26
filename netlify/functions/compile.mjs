@@ -92,18 +92,6 @@ async function githubError(response, operation) {
   return new Error(`Không thể ${operation} trên GitHub (HTTP ${response.status})${detail ? `: ${detail}` : "."}`);
 }
 
-async function checkRunnerAvailability(config) {
-  const endpoint = `${config.repositoryUrl}/actions/workflows/${encodeURIComponent(config.workflowFile)}/runs`;
-  for (const status of ["requested", "queued", "in_progress", "waiting"]) {
-    const response = await githubRequest(`${endpoint}?status=${status}&per_page=10&branch=${encodeURIComponent(config.ref)}`, config.token);
-    if (!response.ok) throw await githubError(response, "kiểm tra runner");
-    const payload = await response.json();
-    if ((payload.workflow_runs || []).some(run => run.status !== "completed")) {
-      return false;
-    }
-  }
-  return true;
-}
 
 // Minimal ZIP reader for the single small JSON file uploaded by actions/upload-artifact.
 // GitHub artifacts use standard ZIP/Deflate entries; no third-party runtime dependency is needed.
@@ -201,10 +189,9 @@ async function handlePost(request, config) {
     return jsonResponse(413, { error: "Mã chương trình sau khi nén vẫn vượt giới hạn đầu vào GitHub Actions (60.000 ký tự). Hãy giảm kích thước chương trình." });
   }
 
-  const available = await checkRunnerAvailability(config);
-  if (!available) {
-    return jsonResponse(429, { error: "Bộ biên dịch miễn phí đang xử lý một yêu cầu khác. Vui lòng đợi tác vụ hiện tại hoàn tất rồi thử lại." });
-  }
+  // Every POST dispatches an independent workflow run. The workflow intentionally
+  // has no shared concurrency group, so GitHub can run these builds in parallel.
+  // GitHub's account/plan concurrency cap is enforced by its runner scheduler.
 
   const requestId = randomUUID();
   const dispatchUrl = `${config.repositoryUrl}/actions/workflows/${encodeURIComponent(config.workflowFile)}/dispatches`;
@@ -277,13 +264,16 @@ async function handleGet(request, config) {
   }
 
   const runUrl = run.html_url || `https://github.com/${config.owner}/${config.repo}/actions/runs/${runId}`;
-  const timeline = ["✅ GitHub đã nhận yêu cầu biên dịch."];
-  if (run.status !== "queued" && run.status !== "requested" && run.status !== "waiting") {
+  const isWaitingForRunner = ["queued", "requested", "waiting", "pending"].includes(run.status);
+  const timeline = ["✅ GitHub đã nhận yêu cầu biên dịch riêng cho phiên này."];
+  if (isWaitingForRunner) {
+    timeline.push("⏳ GitHub đang cấp runner. Các yêu cầu khác có thể được build đồng thời; nếu đã hết số runner khả dụng theo gói GitHub, tác vụ này sẽ chờ đến khi có runner trống.");
+  } else {
     timeline.push("⚙ GitHub Actions runner đang cài toolchain và biên dịch chương trình.");
   }
 
   if (run.status !== "completed") {
-    const status = ["queued", "requested", "waiting"].includes(run.status) ? "queued" : "running";
+    const status = isWaitingForRunner ? "queued" : "running";
     return jsonResponse(200, {
       jobId: runId,
       status,

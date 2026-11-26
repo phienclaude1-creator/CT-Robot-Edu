@@ -1,5 +1,6 @@
 CT ROBOT EDU - NETLIFY + GITHUB ACTIONS + OFFLINE UPLOAD
 Release package: 2026-11-25
+Patch: GitHub Actions parallel builds
 
 CAP NHAT NAP OFFLINE
 - Bo nap AVR duoc cai tien: reset DTR, fallback RTS, thu baudrate theo Nano moi/cu, doi bootloader khoi dong va dong bo STK500v1 nhieu lan.
@@ -8,9 +9,14 @@ CAP NHAT NAP OFFLINE
 - Them IndexedDB cache artifact HEX/BIN theo dung generated source + FQBN de nap lai khi mat Internet.
 - Them Service Worker cache app shell va cac JS/CSS hashed asset sau lan truy cap online dau tien.
 - Local preview van goi Arduino CLI cuc bo khi offline neu toolchain/core da cai san.
+- Sua loi Netlify tu choi build moi khi co workflow run khac dang queued/in_progress.
+- Bo concurrency group chung khoi GitHub Actions workflow de cac build khac nhau chay song song theo han muc runner cua GitHub. Moi run co ID, workspace va artifact rieng; Netlify poll rieng tung run.
+- Trang thai queued chi xuat hien khi GitHub chua cap duoc runner do gioi han tai khoan/plan, khong phai do ung dung tu khoa tuan tu.
 
 KIEM THU
-- 21/21 ca kiem thu chon loc cho AVR uploader, offline build cache, bootloader protocols, board allowlist va Netlify GitHub Actions da dat.
+- 21/21 ca kiem thu chon loc cho AVR uploader, offline build cache, bootloader protocols, board allowlist va Netlify GitHub Actions da dat, bao gom kiem tra co build khac dang chay van cho phep enqueue build moi.
 - Chua kiem thu tren Arduino Nano that.
 - Chua xac nhan Vite production build trong moi truong nay vi npm ci khong hoan tat truoc gioi han thoi gian; can chay npm ci va npm run build trong moi truong co the tai day du dependencies.
 - Auto-reset DTR/RTS phu thuoc mach USB-UART. Neu board khong co Auto Reset, phan mem se huong dan reset thu cong.
+
+- Gioi han GitHub Free standard hosted runners: toi da 20 job dong thoi theo tai lieu GitHub tai thoi diem cap nhat; cac yeu cau vuot han muc co the cho trong scheduler cua GitHub.

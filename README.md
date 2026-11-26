@@ -97,12 +97,20 @@ Nếu báo `GitHub Actions chưa được cấu hình`, kiểm tra các biến N
 
 GitHub workflow input có giới hạn tổng payload 65.535 ký tự. Function nén sketch trước khi gửi; nếu dữ liệu nén vượt 60.000 ký tự, API báo lỗi rõ ràng thay vì gửi yêu cầu chắc chắn thất bại. Mã nguồn thô được giới hạn 2 MB.
 
-Dịch vụ chỉ cho phép một build đang chờ/chạy trong cùng workflow để hạn chế tranh chấp runner Free. Nếu đang có build khác, website trả thông báo yêu cầu thử lại sau. Mỗi job GitHub Actions có giới hạn 30 phút; bước biên dịch nội bộ có giới hạn 4 phút (thời gian cài toolchain có thể dài hơn và được GitHub tính vào phút sử dụng).
+Mỗi yêu cầu build tạo một GitHub Actions workflow run độc lập. Workflow **không khai báo `concurrency` group chung**, vì vậy GitHub có thể cấp runner và chạy các yêu cầu biên dịch song song theo mặc định. Mỗi run có workspace, input, run ID và artifact riêng; Netlify dùng run ID đã ký HMAC để chỉ đọc kết quả của đúng tác vụ đó. GitHub vẫn áp dụng giới hạn runner đồng thời theo gói/tài khoản: tài liệu GitHub hiện liệt kê standard hosted runners tối đa 20 job đồng thời với gói Free, 40 với Pro, 60 với Team và 500 với Enterprise. Khi số yêu cầu vượt số runner khả dụng hoặc hết hạn mức sử dụng, GitHub có thể để run chờ trong scheduler; ứng dụng không tự đặt hàng đợi tuần tự. Mỗi job GitHub Actions có giới hạn 30 phút; bước biên dịch nội bộ có giới hạn 4 phút (thời gian cài toolchain có thể dài hơn).
+
+## Chạy biên dịch song song cho nhiều người dùng
+
+- Workflow `.github/workflows/ct-robot-build.yml` không khai báo `concurrency` ở cấp workflow hoặc job. Mặc định GitHub Actions cho phép nhiều lần chạy cùng workflow đồng thời.
+- Mỗi lần Netlify gọi `workflow_dispatch` sẽ có run ID riêng. Mỗi run nhận mã nguồn/FQBN riêng, chạy trong runner workspace riêng và lưu artifact theo run; Netlify poll bằng run ID đã ký HMAC, tránh trả nhầm file giữa người dùng.
+- GitHub Free standard hosted runners có giới hạn tối đa 20 job đồng thời theo tài liệu giới hạn GitHub hiện hành. Đây là giới hạn phía GitHub, không phải khóa của CT ROBOT EDU. Khi toàn bộ runner đang bận, tác vụ mới vẫn ở trạng thái queued cho đến khi GitHub cấp runner. Không có cách bảo đảm vô hạn người dùng đều bắt đầu cùng một thời điểm trên gói miễn phí.
+- Nếu cần vượt 20 job đồng thời, cần tăng gói/giới hạn hoặc triển khai thêm self-hosted runners. Self-hosted runners không tính phí phút Actions theo GitHub, nhưng cần máy chủ/phần cứng và quản trị riêng.
+- Các workflow run phải được giữ độc lập: không thêm lại `concurrency.group` chung; không đổi artifact/poll sang biến dùng chung; không xóa artifact của run khác.
 
 ## 5. Chi phí và hạn mức
 
 - Netlify Free: vẫn dùng để lưu trữ website và chạy Function trong hạn mức gói Netlify.
-- GitHub Actions: runner tiêu chuẩn cho repository công khai được miễn phí; gói GitHub Free hiện có hạn mức 2.000 phút/tháng cho repository riêng tư. Hạn mức và chính sách có thể thay đổi; quản trị viên cần theo dõi trang Billing/Actions usage trong GitHub.
+- GitHub Actions: runner tiêu chuẩn cho repository công khai được miễn phí; với repository riêng tư, mức compute sử dụng được tính vào khoản included compute usage của gói và phần vượt mức có thể bị tính phí. GitHub Free hiện có tối đa 20 job runner tiêu chuẩn chạy đồng thời, nhưng số phút/compute và storage cần kiểm tra trực tiếp trong Billing vì chính sách giá có thể thay đổi.
 - Actions Artifact được đặt thời hạn 1 ngày và Netlify Function cố gắng xóa ngay sau khi lấy kết quả.
 - Không thuê VPS hoặc dịch vụ Docker host.
 
@@ -115,7 +123,7 @@ Nếu repository công khai, cần hiểu rằng metadata workflow và đầu v�
 - Workflow chỉ cấp `contents: read` cho `GITHUB_TOKEN`, checkout tắt `persist-credentials`, không truyền Netlify token vào runner.
 - FQBN được đối chiếu allowlist trước khi dispatch; code được gửi dưới dạng input, không chèn trực tiếp vào câu lệnh shell.
 - Runner không truy cập cổng USB/COM của người dùng; việc nạp chỉ xảy ra trong trình duyệt.
-- API kiểm tra các run đang queued/in-progress để hạn chế nhiều build đồng thời. Đây là giới hạn vận hành cơ bản, không phải hệ thống chống DDoS; nếu website công khai có lượng truy cập lớn, cần bổ sung CAPTCHA/identity hoặc rate limiting bền vững.
+- Mỗi yêu cầu biên dịch chạy như một workflow run độc lập, không dùng concurrency group chung. Có thể chạy song song trong giới hạn runner còn trống của GitHub; số vượt hạn mức sẽ chờ ở scheduler GitHub. Netlify không khóa toàn cục hoặc từ chối chỉ vì người khác đang build. Nếu website công khai có lượng truy cập lớn, cần bổ sung CAPTCHA/identity hoặc rate limiting bền vững.
 - Build result artifact được xóa sau khi lấy nếu API GitHub cho phép; nếu xóa thất bại, artifact tự hết hạn sau 1 ngày.
 
 ## 7. Cấu trúc các phần liên quan

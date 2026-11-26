@@ -20,9 +20,10 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ct-robot-edu-build-${{ github.repository }}
-  cancel-in-progress: false
+# Intentionally omit the `concurrency` key. GitHub Actions runs independent
+# workflow_dispatch requests in parallel by default. Each run receives its own
+# inputs, run ID, workspace, and run-scoped artifact. GitHub still enforces the
+# account/plan runner concurrency limit; excess runs wait in GitHub's scheduler.
 
 jobs:
   compile:

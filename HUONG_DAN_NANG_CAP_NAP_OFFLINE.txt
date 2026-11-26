@@ -36,3 +36,8 @@ HUONG DAN CAP NHAT CT ROBOT EDU - NAP OFFLINE
 - Nạp USB khong can Internet neu da co HEX/BIN.
 - Build offline source moi tren Netlify khong the thuc hien neu khong co Internet; can artifact cache hoac local Arduino CLI/toolchain.
 - Chua thay the thu nghiem voi Arduino Nano that. Neu van loi, gui nhat ky moi sau cac dong thu DTR/RTS va manual reset.
+
+6. HANG DOI BIEN DICH GITHUB ACTIONS
+- Yeu cau moi khong bi tu choi chi vi dang co mot build khac chay.
+- Moi yeu cau build tao mot GitHub Actions run doc lap. Workflow khong dung concurrency group chung, nen GitHub co the chay song song theo so runner con trong. Neu vuot gioi han runner cua goi/tai khoan, GitHub se tu xep queued.
+- Neu hang doi day hoac GitHub vuot han muc runner/phut su dung, xem trang Actions cua repository de biet trang thai.
