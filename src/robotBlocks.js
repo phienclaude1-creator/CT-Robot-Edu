@@ -4,7 +4,7 @@ import { generateIfElseChain } from "./controlFlowGenerator.js";
 import { javascriptGenerator } from "blockly/javascript";
 import { ANY_VALUE, VI_IF_MESSAGES, applyShadowDefaults, inlineValueInputs } from "./valueSlots.js";
 import { instrumentBlocklyGenerator, markBlockCode, unmarkedCode } from "./codeSourceMap.js";
-import { buildProgramDeclarations } from "./programBlocks.js"; // đăng ký luôn các khối Logic/Điều khiển/Toán/Chữ/Biến/Danh sách
+import { buildProgramDeclarations, varName, customProcedureCodeName } from "./programBlocks.js"; // đăng ký luôn các khối Logic/Điều khiển/Toán/Chữ/Biến/Danh sách
 
 /*
 =========================================================
@@ -16,6 +16,13 @@ import { buildProgramDeclarations } from "./programBlocks.js"; // đăng ký lu�
 
 // Nhãn tiếng Việt cho khối NẾU ... THÌ (phải gán trước khi khối đầu tiên được tạo).
 Object.assign(Blockly.Msg, VI_IF_MESSAGES);
+
+// Bộ gom định nghĩa khối tự tạo trong một lượt sinh mã Blockly.
+let activeCustomProcedureDefinitions = null;
+
+function customProcedureCppName(name) {
+  return customProcedureCodeName(name);
+}
 
 const colour = {
   event: "#22a06b",
@@ -1286,10 +1293,44 @@ for (const type of Object.keys(Blockly.Blocks)) {
   };
 }
 
+// Khối tự tạo chỉ là lệnh (không trả về giá trị), giống mục My Blocks của Scratch.
+// Tham số được biểu diễn bằng biến Blockly và truyền theo thứ tự trên khối gọi.
+javascriptGenerator.forBlock["procedures_defnoreturn"] = function (block, generator) {
+  const name = customProcedureCppName(block.getFieldValue("NAME"));
+  const parameters = (block.getVarModels?.() || []).map(model => ({
+    id: model.getId(),
+    name: varName(block.workspace, model.getId()),
+  }));
+  // Template C++ giúp mỗi tham số nhận đúng kiểu dữ liệu từ khối gọi (số, chữ hoặc đúng/sai).
+  const templateTypes = parameters.map((_, index) => `typename CTArg${index}`);
+  const signature = parameters.map((param, index) => `${parameters.length ? `CTArg${index}` : ""} ${param.name}`).join(", ");
+  const templateLine = templateTypes.length ? `template <${templateTypes.join(", ")}>\n` : "";
+  const body = generator.statementToCode(block, "STACK");
+  const prototype = `${templateLine}void ${name}(${signature});`;
+  const definition = `// Khối tự tạo: ${String(block.getFieldValue("NAME") || "").replace(/[\r\n]/g, " ")}\n${templateLine}void ${name}(${signature}) {\n${body}}\n`;
+  if (activeCustomProcedureDefinitions) {
+    activeCustomProcedureDefinitions.push({
+      prototype,
+      definition: markBlockCode(block.id, definition),
+    });
+  }
+  return "";
+};
+
+javascriptGenerator.forBlock["procedures_callnoreturn"] = function (block, generator) {
+  const name = customProcedureCppName(block.getFieldValue("NAME"));
+  const count = (block.arguments_ || block.getVars?.() || []).length;
+  const args = Array.from({ length: count }, (_, index) =>
+    generator.valueToCode(block, `ARG${index}`, generator.ORDER_NONE) || "0"
+  );
+  return `${name}(${args.join(", ")});\n`;
+};
+
 export function generateProgram(workspace) {
   // Instrument tại thời điểm sinh mã để bao gồm cả generator của extension đăng ký muộn.
   instrumentBlocklyGenerator(javascriptGenerator);
   eventRegistry = { receivers: {}, broadcasts: new Set() };
+  activeCustomProcedureDefinitions = [];
 
   try {
     const main = javascriptGenerator.workspaceToCode(workspace);
@@ -1300,21 +1341,22 @@ export function generateProgram(workspace) {
     ]);
 
     const declarations = buildProgramDeclarations(workspace);
-    if (names.size === 0) return { main, functions: declarations };
-
-    const prototypes = [];
-    const definitions = [];
+    const customPrototypes = activeCustomProcedureDefinitions.map(item => item.prototype);
+    const customDefinitions = activeCustomProcedureDefinitions.map(item => item.definition);
+    const eventPrototypes = [];
+    const eventDefinitions = [];
     for (const name of names) {
-      prototypes.push(`void ev_${name}();`);
+      eventPrototypes.push(`void ev_${name}();`);
       const body = eventRegistry.receivers[name] || ""; // PHÁT không có KHI NHẬN thì hàm rỗng
-      definitions.push(`void ev_${name}() {\n${body}}\n`);
+      eventDefinitions.push(`void ev_${name}() {\n${body}}\n`);
     }
 
-    return {
-      main,
-      functions: (declarations ? declarations + "\n" : "") + prototypes.join("\n") + "\n\n" + definitions.join("\n"),
-    };
+    const prototypes = [...customPrototypes, ...eventPrototypes].join("\n");
+    const definitions = [...customDefinitions, ...eventDefinitions].join("\n");
+    const functions = [declarations, prototypes, definitions].filter(Boolean).join("\n\n");
+    return { main, functions };
   } finally {
     eventRegistry = null;
+    activeCustomProcedureDefinitions = null;
   }
 }

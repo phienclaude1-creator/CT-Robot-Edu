@@ -15,6 +15,23 @@ import { LIST_TYPE } from "./programRuntime.js";
 
 export { LIST_TYPE };
 
+
+// Nhãn tiếng Việt cho hệ thống khối tự tạo (tương tự Scratch).
+Object.assign(Blockly.Msg, {
+  PROCEDURES_DEFNORETURN_TITLE: "TẠO KHỐI",
+  PROCEDURES_DEFNORETURN_PROCEDURE: "khối",
+  PROCEDURES_DEFNORETURN_DO: "thực hiện",
+  PROCEDURES_DEFNORETURN_TOOLTIP: "Tạo một khối lệnh riêng bằng cách ghép các khối có sẵn. Có thể thêm tham số trong biểu tượng cài đặt.",
+  PROCEDURES_CALLNORETURN_TOOLTIP: "Gọi và chạy khối lệnh do bạn tự tạo.",
+  PROCEDURES_BEFORE_PARAMS: "với:",
+  PROCEDURES_CALL_BEFORE_PARAMS: "với:",
+  PROCEDURES_MUTATORCONTAINER_TITLE: "tham số",
+  PROCEDURES_MUTATORCONTAINER_TOOLTIP: "Thêm, xóa hoặc sắp xếp các tham số cho khối tự tạo.",
+  PROCEDURES_MUTATORARG_TITLE: "tên tham số:",
+  PROCEDURES_MUTATORARG_TOOLTIP: "Thêm một tham số để khối tự tạo nhận giá trị khi được gọi.",
+  PROCEDURES_DEF_DUPLICATE_WARNING: "Tên tham số bị trùng. Hãy đặt mỗi tham số một tên khác nhau.",
+});
+
 const COLOUR = {
   logic: "#6b7280",
   control: "#dd6b20",
@@ -24,6 +41,162 @@ const COLOUR = {
   variable: "#d6336c",
   list: "#0d9488",
 };
+
+/** Tên định danh hàm ngắn, ổn định; tên trùng sau chuẩn hóa cũng được xem là trùng. */
+export function customProcedureCodeName(name) {
+  const base = String(name || "khoi_moi").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d").replace(/Đ/g, "D")
+    .replace(/[^A-Za-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase() || "khoi_moi";
+  return `f_${base.slice(0, 14)}`;
+}
+
+function findDuplicateProcedure(workspace, name, currentBlock = null) {
+  const codeName = customProcedureCodeName(name);
+  return (workspace?.getBlocksByType?.("procedures_defnoreturn", false) || []).find(block =>
+    block !== currentBlock && customProcedureCodeName(block.getFieldValue("NAME")) === codeName
+  ) || null;
+}
+
+// Gắn kiểm tra tên vào cả khối mới lẫn khối được nạp từ dự án đã lưu.
+const procedureDefinitionBlock = Blockly.Blocks.procedures_defnoreturn;
+if (procedureDefinitionBlock?.init && !procedureDefinitionBlock.__ctNameValidationInstalled) {
+  const originalInit = procedureDefinitionBlock.init;
+  procedureDefinitionBlock.init = function (...args) {
+    originalInit.apply(this, args);
+    // Cho các khối tham số trên chữ ký nằm cùng hàng với tên khối.
+    this.setInputsInline?.(true);
+    const nameField = this.getField?.("NAME");
+    if (nameField?.setValidator) {
+      nameField.setValidator(function (candidate) {
+        const duplicate = findDuplicateProcedure(this.getSourceBlock()?.workspace, candidate, this.getSourceBlock());
+        if (duplicate) {
+          this.getSourceBlock()?.setWarningText?.(`Không thể tạo khối: tên hàm đã được sử dụng bởi khối “${duplicate.getFieldValue("NAME")}”. Hãy chọn tên khác.`);
+          return null;
+        }
+        this.getSourceBlock()?.setWarningText?.(null);
+        return candidate;
+      });
+    }
+  };
+  procedureDefinitionBlock.__ctNameValidationInstalled = true;
+}
+
+// Đặt khối tham số THƯỜNG (không phải shadow) ngay trong chữ ký định nghĩa.
+// Shadow block của Blockly không thể kéo trực tiếp ra ngoài, vì vậy dùng block
+// thường và tự tạo lại một block mới vào chữ ký sau khi người dùng kéo block đi.
+function updateProcedureParameterBlock(parameterBlock, definitionBlock, index, name) {
+  parameterBlock.parameterIndex_ = index;
+  parameterBlock.parameterName_ = name || `arg${index}`;
+  parameterBlock.procedureName_ = definitionBlock.getFieldValue("NAME") || "";
+  parameterBlock.procedureId_ = definitionBlock.id;
+  parameterBlock.getField?.("LABEL")?.setValue(parameterBlock.parameterName_);
+  parameterBlock.setTooltip?.(`Tham số \"${parameterBlock.parameterName_}\" của khối \"${parameterBlock.procedureName_}\". Kéo vào phần thân của chính khối này.`);
+}
+
+function createInlineProcedureParameter(definitionBlock, inputName, index, name) {
+  const workspace = definitionBlock.workspace;
+  const input = definitionBlock.getInput(inputName);
+  if (!workspace || !input?.connection) return null;
+  const existing = input.connection.targetBlock();
+  if (existing && !existing.isShadow?.()) return existing;
+
+  const eventsWereEnabled = Blockly.Events.isEnabled();
+  if (eventsWereEnabled) Blockly.Events.disable();
+  let parameterBlock;
+  try {
+    if (existing?.isShadow?.()) existing.dispose(false);
+    parameterBlock = workspace.newBlock("ct_procedure_parameter");
+    updateProcedureParameterBlock(parameterBlock, definitionBlock, index, name);
+    parameterBlock.initSvg?.();
+    input.connection.connect(parameterBlock.outputConnection);
+    parameterBlock.render?.();
+    definitionBlock.render?.();
+  } finally {
+    if (eventsWereEnabled) Blockly.Events.enable();
+  }
+  return parameterBlock;
+}
+
+if (procedureDefinitionBlock?.updateParams_ && !procedureDefinitionBlock.__ctInlineParameterBlocksInstalled) {
+  const originalUpdateParams = procedureDefinitionBlock.updateParams_;
+  procedureDefinitionBlock.updateParams_ = function (...args) {
+    originalUpdateParams.apply(this, args);
+
+    const parameterNames = this.arguments_ || [];
+    const label = parameterNames.length ? "với" : "";
+    this.setFieldValue?.(label, "PARAMS");
+    this.__ctParameterInputNames = this.__ctParameterInputNames || [];
+
+    for (let index = 0; index < parameterNames.length; index += 1) {
+      const inputName = `CT_PARAM_${index}`;
+      let input = this.getInput?.(inputName);
+      if (!input) {
+        input = this.appendValueInput(inputName);
+        input.setCheck?.(null);
+        if (this.getInput?.("STACK")) this.moveInputBefore(inputName, "STACK");
+      }
+
+        const currentBlock = input.connection?.targetBlock?.();
+      if (currentBlock?.type === "ct_procedure_parameter" && !currentBlock.isShadow?.()) {
+        updateProcedureParameterBlock(currentBlock, this, index, parameterNames[index]);
+      }
+      // Không tạo block ngay tại đây: khi mở XML, Blockly vẫn còn đang nạp các
+      // <value> con của định nghĩa. Tạo ở microtask sau để không đè lên block đã lưu.
+      Promise.resolve().then(() => {
+        if (!this.workspace || !this.getInput?.(inputName)) return;
+        const latest = this.getInput(inputName).connection?.targetBlock?.();
+        if (latest?.type === "ct_procedure_parameter" && !latest.isShadow?.()) {
+          updateProcedureParameterBlock(latest, this, index, parameterNames[index]);
+          return;
+        }
+        createInlineProcedureParameter(this, inputName, index, parameterNames[index]);
+      });
+      this.__ctParameterInputNames[index] = inputName;
+    }
+
+    for (let index = parameterNames.length; index < this.__ctParameterInputNames.length; index += 1) {
+      const inputName = this.__ctParameterInputNames[index];
+      if (inputName && this.getInput?.(inputName)) this.removeInput(inputName, true);
+    }
+    this.__ctParameterInputNames.length = parameterNames.length;
+  };
+  procedureDefinitionBlock.__ctInlineParameterBlocksInstalled = true;
+}
+
+// Lắng nghe BLOCK_MOVE ở cấp workspace (không dùng onchange riêng trên định nghĩa,
+// vì Blockly không gửi mọi sự kiện di chuyển của block con tới block cha).
+function installProcedureParameterRestoreListener(workspace) {
+  if (!workspace || workspace.__ctProcedureParameterRestoreListener) return;
+  const listener = event => {
+    if (event?.type !== Blockly.Events.BLOCK_MOVE || !event.oldParentId) return;
+    const definition = workspace.getBlockById?.(event.oldParentId);
+    if (!definition || definition.type !== "procedures_defnoreturn") return;
+    const match = /^CT_PARAM_(\d+)$/.exec(event.oldInputName || "");
+    if (!match) return;
+    const index = Number(match[1]);
+    const parameterNames = definition.arguments_ || [];
+    if (index >= parameterNames.length) return;
+    const inputName = event.oldInputName;
+    const input = definition.getInput?.(inputName);
+    if (!input?.connection || input.connection.targetBlock()) return;
+    createInlineProcedureParameter(definition, inputName, index, parameterNames[index]);
+  };
+  workspace.addChangeListener(listener);
+  workspace.__ctProcedureParameterRestoreListener = listener;
+}
+
+if (procedureDefinitionBlock?.init && !procedureDefinitionBlock.__ctParameterRefillInstalled) {
+  const originalInit = procedureDefinitionBlock.init;
+  procedureDefinitionBlock.init = function (...args) {
+    originalInit.apply(this, args);
+    installProcedureParameterRestoreListener(this.workspace);
+  };
+  procedureDefinitionBlock.__ctParameterRefillInstalled = true;
+}
+
 
 
 /* =====================================================
@@ -303,6 +476,79 @@ export function varName(workspace, id) {
 javascriptGenerator.forBlock["variables_get"] = block =>
   [varName(block.workspace, block.getFieldValue("VAR")), javascriptGenerator.ORDER_ATOMIC];
 
+/*
+ * Khối lấy tham số của thủ tục. Khác với variables_get, khối này được tạo trực tiếp
+ * từ danh sách tham số trên chữ ký "TẠO KHỐI ... với X" và lưu đúng ID tham số,
+ * nhờ vậy không nhầm tham số X với một biến toàn cục cũng tên X.
+ */
+Blockly.Blocks["ct_procedure_parameter"] = {
+  init() {
+    this.appendDummyInput().appendField(new Blockly.FieldLabel("X"), "LABEL");
+    this.setOutput(true, null);
+    this.setColour("#8b5cf6");
+    this.setTooltip("Tham số của khối tự tạo. Kéo trực tiếp vào bên trong đúng khối TẠO KHỐI.");
+    this.parameterIndex_ = 0;
+    this.parameterName_ = "X";
+    this.procedureName_ = "";
+    this.procedureId_ = "";
+  },
+  mutationToDom() {
+    const mutation = Blockly.utils.xml.createElement("mutation");
+    if (this.parameterIndex_ >= 0) mutation.setAttribute("index", String(this.parameterIndex_));
+    mutation.setAttribute("name", this.parameterName_ || "X");
+    mutation.setAttribute("procedure", this.procedureName_ || "");
+    mutation.setAttribute("procedureId", this.procedureId_ || "");
+    return mutation;
+  },
+  domToMutation(mutation) {
+    this.parameterIndex_ = mutation.hasAttribute("index") ? Math.max(0, Number(mutation.getAttribute("index")) || 0) : -1;
+    this.parameterName_ = mutation.getAttribute("name") || "X";
+    this.procedureName_ = mutation.getAttribute("procedure") || "";
+    this.procedureId_ = mutation.getAttribute("procedureId") || "";
+    this.getField("LABEL")?.setValue(this.parameterName_);
+    this.setTooltip(`Tham số \"${this.parameterName_}\" của khối \"${this.procedureName_ || "tự tạo"}\". Kéo vào phần định nghĩa khối tương ứng.`);
+  },
+  saveExtraState() {
+    return { index: this.parameterIndex_, name: this.parameterName_, procedure: this.procedureName_, procedureId: this.procedureId_ };
+  },
+  loadExtraState(state) {
+    this.parameterIndex_ = Number.isInteger(state?.index) ? state.index : -1;
+    this.parameterName_ = state?.name || "X";
+    this.procedureName_ = state?.procedure || "";
+    this.procedureId_ = state?.procedureId || "";
+    this.getField("LABEL")?.setValue(this.parameterName_);
+    this.setTooltip(`Tham số \"${this.parameterName_}\" của khối \"${this.procedureName_ || "tự tạo"}\". Kéo vào phần định nghĩa khối tương ứng.`);
+  },
+};
+
+// Tên tham số được tạo theo vị trí trong từng hàm (arg0, arg1...), không dùng tên
+// biến Blockly nên biến toàn cục X và tham số X luôn độc lập.
+export function procedureArgumentCodeName(index) {
+  return `arg${Math.max(0, Number(index) || 0)}`;
+}
+
+javascriptGenerator.forBlock["ct_procedure_parameter"] = block => {
+  let parent = block.getParent?.();
+  while (parent && parent.type !== "procedures_defnoreturn") parent = parent.getParent?.();
+  if (!parent) {
+    block.setWarningText?.("Khối tham số chỉ sử dụng bên trong phần định nghĩa TẠO KHỐI.");
+    return ["0", javascriptGenerator.ORDER_ATOMIC];
+  }
+  if ((block.procedureId_ && block.procedureId_ !== parent.id) ||
+      (!block.procedureId_ && block.procedureName_ && block.procedureName_ !== parent.getFieldValue("NAME"))) {
+    block.setWarningText?.("Tham số này thuộc một khối định nghĩa khác. Hãy kéo tham số từ tiêu đề của hàm hiện tại.");
+    return ["0", javascriptGenerator.ORDER_ATOMIC];
+  }
+  const names = parent.arguments_ || (parent.getVarModels?.() || []).map(model => model.name);
+  const index = block.parameterIndex_ >= 0 ? block.parameterIndex_ : names.indexOf(block.parameterName_);
+  if (index < 0 || index >= names.length) {
+    block.setWarningText?.("Không tìm thấy tham số này trong khối định nghĩa. Hãy kéo lại đúng khối tham số.");
+    return ["0", javascriptGenerator.ORDER_ATOMIC];
+  }
+  block.setWarningText?.(null);
+  return [procedureArgumentCodeName(index), javascriptGenerator.ORDER_ATOMIC];
+};
+
 javascriptGenerator.forBlock["variables_set"] = block => {
   const id = block.getFieldValue("VAR");
   const type = programVariableTypes(block.workspace).get(id) || "Number";
@@ -357,7 +603,11 @@ export function buildProgramDeclarations(workspace) {
   const used = new Set();
   for (const block of workspace.getAllBlocks(false)) {
     for (const field of ["VAR", "LIST"]) {
-      if (block.getField?.(field)) used.add(block.getFieldValue(field));
+      if (!block.getField?.(field)) continue;
+      // Tham số thủ tục dùng khối ct_procedure_parameter riêng (arg0, arg1...),
+      // vì vậy các trường VAR/LIST ở đây luôn là biến/danh sách thực sự của chương trình.
+      const id = block.getFieldValue(field);
+      if (id) used.add(id);
     }
   }
   if (!used.size) return "";
@@ -441,7 +691,55 @@ export function createListWithPrompt(workspace) {
   });
 }
 
+/** Danh mục "Khối của tôi": nút tạo khối + các khối gọi thủ tục đã định nghĩa.
+ * Khối tham số không đặt ở flyout nữa: chúng xuất hiện dưới dạng block thường
+ * ngay trên chữ ký TẠO KHỐI để người dùng kéo trực tiếp vào phần thân hàm.
+ */
+export function myBlocksFlyoutItems(workspace) {
+  const xml = Blockly.utils.xml;
+  const items = [xml.textToDom('<button text="Tạo khối..." callbackKey="CT_CREATE_PROCEDURE"></button>')];
+
+  const generated = Blockly.Procedures.flyoutCategory(workspace);
+  for (const node of generated) {
+    if (node.tagName?.toLowerCase() !== "block") continue;
+    if (node.getAttribute("type") === "procedures_callnoreturn") items.push(node);
+  }
+  return items;
+}
+
+/** Hỏi tên trước khi tạo; từ chối tên đã tồn tại hoặc trùng sau chuẩn hóa sang mã nguồn. */
+export function createProcedureBlock(workspace) {
+  if (!workspace) return;
+  Blockly.dialog.prompt("Tên khối mới:", "khoi_moi", name => {
+    const clean = String(name ?? "").trim();
+    if (!clean) return;
+    const duplicate = findDuplicateProcedure(workspace, clean);
+    if (duplicate) {
+      Blockly.dialog.alert(`Không thể tạo khối “${clean}” vì tên hàm đã được sử dụng. Vui lòng chọn tên khác.`);
+      return;
+    }
+    const block = workspace.newBlock("procedures_defnoreturn");
+    block.setFieldValue(clean, "NAME");
+    block.initSvg();
+    block.render();
+    const metrics = workspace.getMetrics?.();
+    const x = (metrics?.viewLeft ?? 0) + 48;
+    const topBlocks = workspace.getTopBlocks?.(false) || [];
+    const bottomOfWorkspace = topBlocks.reduce((bottom, topBlock) => {
+      if (topBlock === block) return bottom;
+      const position = topBlock.getRelativeToSurfaceXY?.();
+      const height = topBlock.getHeightWidth?.().height || topBlock.getHeight?.() || 64;
+      return position ? Math.max(bottom, position.y + height + 40) : bottom;
+    }, (metrics?.viewTop ?? 0) + 48);
+    block.moveBy(x, bottomOfWorkspace);
+    block.select?.();
+    workspace.refreshToolboxSelection?.();
+  });
+}
+
 export function registerProgramToolbox(workspace) {
   workspace.registerButtonCallback("CT_CREATE_LIST", button => createListWithPrompt(button.getTargetWorkspace()));
   workspace.registerToolboxCategoryCallback("CT_LISTS", listFlyoutItems);
+  workspace.registerButtonCallback("CT_CREATE_PROCEDURE", button => createProcedureBlock(button.getTargetWorkspace()));
+  workspace.registerToolboxCategoryCallback("CT_MY_BLOCKS", myBlocksFlyoutItems);
 }

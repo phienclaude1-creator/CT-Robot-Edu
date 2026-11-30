@@ -420,6 +420,8 @@ export function cppToPython(markedSource, baseIndent = 0, context = {}) {
       emit(`#${line.slice(2)}`, ids);
       continue;
     }
+    // Khối tự tạo dùng template để C++ tự suy luận kiểu tham số; Python không cần dòng này.
+    if (/^template\s*<.*>$/.test(line)) continue;
 
     let m;
     if (/^(?:void|int|long|float|double|bool|boolean|byte|char|String)\s+\w+\s*\([^()]*\)\s*;$/.test(line)) continue; // prototype hàm

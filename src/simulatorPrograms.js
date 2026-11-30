@@ -26,7 +26,7 @@ const VALUE_TYPES = new Set([
   "ct_ternary", "ct_between", "ct_millis", "ct_mod", "ct_pow", "ct_math_func", "ct_minmax", "ct_constrain",
   "ct_random", "ct_round_places", "ct_math_constant", "ct_text", "ct_join", "ct_text_length", "ct_text_char_at",
   "ct_text_contains", "ct_text_case", "ct_text_to_number", "ct_list_get", "ct_list_length", "ct_list_index",
-  "ct_list_contains",
+  "ct_list_contains", "ct_procedure_parameter",
 ]);
 export const isProgramValueType = type => VALUE_TYPES.has(type);
 
@@ -52,6 +52,7 @@ export function evaluateProgramValue(block, ev) {
   const text = name => toText(any(name));
 
   switch (block.type) {
+    case "ct_procedure_parameter": return ev.getVar(block.parameterId_);
     case "ct_text": return block.getFieldValue("TEXT") ?? "";
     case "ct_join": return text("A") + text("B");
     case "ct_text_length": return text("TEXT").length;

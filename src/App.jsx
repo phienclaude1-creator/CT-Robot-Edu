@@ -59,8 +59,6 @@ function createToolbox(profile, { raw = false } = {}) {
         contents: [
           { kind: "block", type: "ct_when_started" },
           { kind: "block", type: "ct_forever" },
-          { kind: "block", type: "ct_on_receive" },
-          { kind: "block", type: "ct_broadcast" },
         ],
       },
 
@@ -130,6 +128,8 @@ function createToolbox(profile, { raw = false } = {}) {
 
       { kind: "category", name: "🌸 Biến", colour: "#d6336c", custom: "VARIABLE" },
 
+      { kind: "category", name: "🟣 Khối của tôi", colour: "#8b5cf6", custom: "CT_MY_BLOCKS" },
+
       { kind: "category", name: "🟩 Danh sách", colour: "#0d9488", custom: "CT_LISTS" },
 
       BLUETOOTH_TOOLBOX_CATEGORY,
@@ -190,7 +190,7 @@ function getVariable(workspace, id) {
 ===================================================== */
 
 /** Đối tượng `ev` mà simulatorPrograms.js dùng để đọc biểu thức, biến và danh sách. */
-function makeProgramEvaluator(workspace, commands, variables) {
+function makeProgramEvaluator(workspace, commands, variables, procedureDepth = 0) {
   const ev = {
     num: block => evaluateNumber(block, workspace, variables),
     cond: block => evaluateCondition(block, workspace, variables),
@@ -207,7 +207,7 @@ function makeProgramEvaluator(workspace, commands, variables) {
     },
     list: id => (variables[`list:${id}`] ||= []),
     push: command => commands?.push(command),
-    run: first => executeBlockChain(first, workspace, commands || [], variables),
+    run: first => executeBlockChain(first, workspace, commands || [], variables, procedureDepth),
   };
   return ev;
 }
@@ -460,12 +460,13 @@ function executeBlockChain(
   firstBlock,
   workspace,
   commands,
-  variables
+  variables,
+  procedureDepth = 0
 ) {
   let block = firstBlock;
 
   while (block) {
-    const handled = runProgramStatement(block, makeProgramEvaluator(workspace, commands, variables));
+    const handled = runProgramStatement(block, makeProgramEvaluator(workspace, commands, variables, procedureDepth));
     if (handled) {
       if (handled.signal) return handled.signal; // THOÁT / BỎ QUA: để vòng lặp bên ngoài xử lý
       block = block.getNextBlock();
@@ -473,6 +474,45 @@ function executeBlockChain(
     }
 
     switch (SIM_BLOCK_ALIASES[block.type] || block.type) {
+
+      case "procedures_callnoreturn": {
+        // Chạy phần thân khối tự tạo với giá trị tham số riêng cho lần gọi hiện tại.
+        if (procedureDepth >= 20) break; // Ngăn đệ quy không giới hạn làm treo mô phỏng.
+        const definition = Blockly.Procedures.getDefinition(block.getFieldValue("NAME"), workspace);
+        if (!definition || definition.isEnabled?.() === false) break;
+        const parameterModels = definition.getVarModels?.() || [];
+        const previousValues = parameterModels.map(model => ({
+          id: model.getId(),
+          name: model.name,
+          hadId: Object.prototype.hasOwnProperty.call(variables, model.getId()),
+          idValue: variables[model.getId()],
+          hadName: Object.prototype.hasOwnProperty.call(variables, model.name),
+          nameValue: variables[model.name],
+        }));
+        try {
+          parameterModels.forEach((model, index) => {
+            const value = evaluateAny(block.getInputTargetBlock(`ARG${index}`), workspace, variables);
+            variables[model.getId()] = value;
+            variables[model.name] = value;
+          });
+          const signal = executeBlockChain(
+            definition.getInputTargetBlock("STACK"),
+            workspace,
+            commands,
+            variables,
+            procedureDepth + 1
+          );
+          if (signal) return signal;
+        } finally {
+          for (const saved of previousValues) {
+            if (saved.hadId) variables[saved.id] = saved.idValue;
+            else delete variables[saved.id];
+            if (saved.hadName) variables[saved.name] = saved.nameValue;
+            else delete variables[saved.name];
+          }
+        }
+        break;
+      }
 
       case "ct_forward": {
         commands.push({
@@ -707,7 +747,7 @@ function executeBlockChain(
           selectedBody = block.getInputTargetBlock("ELSE");
         }
         if (selectedBody) {
-          const signal = executeBlockChain(selectedBody, workspace, commands, variables);
+          const signal = executeBlockChain(selectedBody, workspace, commands, variables, procedureDepth);
           if (signal) return signal;
         }
         break;
@@ -729,7 +769,7 @@ function executeBlockChain(
 
         if (child) {
           for (let i = 0; i < times; i++) {
-            const signal = executeBlockChain(child, workspace, commands, variables);
+            const signal = executeBlockChain(child, workspace, commands, variables, procedureDepth);
             if (signal === "break") break;
           }
         }
@@ -742,7 +782,7 @@ function executeBlockChain(
 
         if (child) {
           for (let i = 0; i < 20; i++) {
-            const signal = executeBlockChain(child, workspace, commands, variables);
+            const signal = executeBlockChain(child, workspace, commands, variables, procedureDepth);
             if (signal === "break") break;
           }
         }
@@ -965,7 +1005,6 @@ function buildCodeOutput(workspace, hardwareConfig, language) {
 const PANEL_STORAGE_KEY = "ctrobot.hiddenPanels";
 
 const PANEL_LIST = [
-  { key: "hardware", label: "Phần cứng" },
   { key: "workspace", label: "Vùng lập trình" },
   { key: "code", label: "Mã" },
   { key: "simulator", label: "Mô phỏng 2D" },
@@ -1222,13 +1261,16 @@ export default function App() {
   const [simulatorHeight, setSimulatorHeight] =
     useState(300);
 
-  // Ẩn/hiện các khu vực giao diện; nhớ lựa chọn cho lần mở sau.
+  // Mô phỏng 2D luôn ẩn khi khởi động; người dùng vẫn có thể bật lại.
   const [hiddenPanels, setHiddenPanels] = useState(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(PANEL_STORAGE_KEY) || "{}");
-      return saved && typeof saved === "object" ? saved : {};
+      return {
+        ...(saved && typeof saved === "object" ? saved : {}),
+        simulator: true,
+      };
     } catch (_) {
-      return {};
+      return { simulator: true };
     }
   });
 
@@ -1923,59 +1965,6 @@ export default function App() {
         })}
       </nav>
 
-      {!hiddenPanels.hardware && (<>
-      <section className="hardware-bar">
-        <div className="hardware-title">
-          <b>🔧 HARDWARE PROFILE</b>
-          <span>{selectedProfile.description}</span>
-        </div>
-        <select
-          value={hardwareConfig.profileId}
-          onChange={e => setHardwareConfig(profileToConfig(e.target.value, hardwareConfig.robotType))}
-        >
-          {BOARD_GROUPS.map(group => (
-            <optgroup key={group.label} label={group.label}>
-              {group.ids.map(id => {
-                const profile = Object.values(HARDWARE_PROFILES).find(p => p.id === id);
-                return profile ? (
-                  <option key={profile.id} value={profile.id}>{profile.name}</option>
-                ) : null;
-              })}
-            </optgroup>
-          ))}
-        </select>
-        {selectedProfile.hasMotors && <div className="pin-summary">
-          Chân động cơ: IN1 {hardwareConfig.pins.leftIn1} · IN2 {hardwareConfig.pins.leftIn2} · ENA {hardwareConfig.pins.leftEn} · IN3 {hardwareConfig.pins.rightIn1} · IN4 {hardwareConfig.pins.rightIn2} · ENB {hardwareConfig.pins.rightEn}
-        </div>}
-        <button type="button" className="panel-hide-btn" onClick={hidePanel("hardware")} title="Ẩn khu vực phần cứng" aria-label="Ẩn khu vực phần cứng">
-          ▴ Ẩn
-        </button>
-      </section>
-
-      <details className="hardware-config">
-        <summary>⚙️ Cấu hình GPIO</summary>
-        <div className="hardware-config-actions">
-          <small>Giá trị hiển thị là sơ đồ đấu nối mặc định/gợi ý của profile; trên board phổ thông, trợ lý chỉ cảnh báo chân đặc biệt của MCU, không khóa các chân theo vai trò motor/cảm biến mẫu. CT Expansion giữ sơ đồ PCB cố định.</small>
-          <button type="button" className="secondary" onClick={() => {
-            setHardwareConfig(resetHardwareConfig(selectedProfile.id, hardwareConfig.robotType));
-            setStatus(`Đã khôi phục cấu hình GPIO mặc định của ${selectedProfile.name}`);
-          }}>↺ Khôi phục chân mặc định</button>
-        </div>
-        <div className="hardware-grid">
-          {selectedProfile.hasMotors && (<>
-          <div><b>Motor trái</b><label>IN1 <input type={pinInputType} value={hardwareConfig.pins.leftIn1} onChange={e => updatePin("pins", "leftIn1", e.target.value)} /></label><label>IN2 <input type={pinInputType} value={hardwareConfig.pins.leftIn2} onChange={e => updatePin("pins", "leftIn2", e.target.value)} /></label><label>ENA/PWM <input type={pinInputType} value={hardwareConfig.pins.leftEn} onChange={e => updatePin("pins", "leftEn", e.target.value)} /></label></div>
-          <div><b>Motor phải</b><label>IN3 <input type={pinInputType} value={hardwareConfig.pins.rightIn1} onChange={e => updatePin("pins", "rightIn1", e.target.value)} /></label><label>IN4 <input type={pinInputType} value={hardwareConfig.pins.rightIn2} onChange={e => updatePin("pins", "rightIn2", e.target.value)} /></label><label>ENB/PWM <input type={pinInputType} value={hardwareConfig.pins.rightEn} onChange={e => updatePin("pins", "rightEn", e.target.value)} /></label></div>
-          <div><b>PWM động cơ</b><label>Tần số <input type="number" value={hardwareConfig.motor.pwmFrequency} onChange={e => setHardwareConfig(c => ({ ...c, motor: { ...c.motor, pwmFrequency: Number(e.target.value) } }))} /></label><label>Độ phân giải <input type="number" value={hardwareConfig.motor.pwmResolution} onChange={e => setHardwareConfig(c => ({ ...c, motor: { ...c.motor, pwmResolution: Number(e.target.value) } }))} /></label></div>
-          <div><b>Hiệu chỉnh</b>
-            <label>Quay 1° (ms) <input type="number" min="1" max="50" step="0.1" value={hardwareConfig.motor.turnMsPerDegree} onChange={e => setHardwareConfig(c => ({ ...c, motor: { ...c.motor, turnMsPerDegree: Math.max(1, Number(e.target.value) || 0) } }))} /></label>
-            <label>Bánh trái % <input type="number" min="10" max="200" value={hardwareConfig.motor.leftScale} onChange={e => setHardwareConfig(c => ({ ...c, motor: { ...c.motor, leftScale: Math.max(10, Math.min(200, Number(e.target.value) || 100)) } }))} /></label>
-            <label>Bánh phải % <input type="number" min="10" max="200" value={hardwareConfig.motor.rightScale} onChange={e => setHardwareConfig(c => ({ ...c, motor: { ...c.motor, rightScale: Math.max(10, Math.min(200, Number(e.target.value) || 100)) } }))} /></label>
-          </div>
-          </>)}
-          <div><b>Cảm biến</b><label>TRIG <input type={pinInputType} value={hardwareConfig.sensors.trig} onChange={e => updatePin("sensors", "trig", e.target.value)} /></label><label>ECHO <input type={pinInputType} value={hardwareConfig.sensors.echo} onChange={e => updatePin("sensors", "echo", e.target.value)} /></label><label>LINE L/R <input type={pinInputType} value={hardwareConfig.sensors.lineLeft} onChange={e => updatePin("sensors", "lineLeft", e.target.value)} /></label></div>
-        </div>
-      </details>
-      </>)}
 
       <main className="main">
 

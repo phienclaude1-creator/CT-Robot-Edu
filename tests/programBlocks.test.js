@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Blockly from "blockly";
 import { generateProgram } from "../src/robotBlocks.js";
-import { listFlyoutItems, programVariableTypes, varName, buildProgramDeclarations } from "../src/programBlocks.js";
+import { listFlyoutItems, myBlocksFlyoutItems, programVariableTypes, varName, buildProgramDeclarations, customProcedureCodeName } from "../src/programBlocks.js";
 import { PROGRAM_CPP_HELPERS, PROGRAM_PY_HELPERS, PROGRAM_HELPER_USED } from "../src/programRuntime.js";
 import { buildPythonOutput } from "../src/pythonGenerator.js";
 import { buildArduinoSketch, profileToConfig } from "../src/hardwareProfiles.js";
 import { unmarkedCode } from "../src/codeSourceMap.js";
-import { evaluateProgramValue, runProgramStatement, isProgramValueType, toNumber, toText } from "../src/simulatorPrograms.js";
+import { evaluateProgramValue, runProgramStatement, isProgramValueType, toNumber, toText, procedureParameterRuntimeKey } from "../src/simulatorPrograms.js";
 
 const num = v => `<shadow type="math_number"><field name="NUM">${v}</field></shadow>`;
 const txt = v => `<shadow type="ct_text"><field name="TEXT">${v}</field></shadow>`;
@@ -69,6 +69,164 @@ test("dịch sang MicroPython: hợp lệ, có hàm hỗ trợ, biến toàn c�
   assert.doesNotMatch(code, /^\s*var /m);
   const r = pyCompile(code);
   assert.equal(r.status, 0, r.stderr);
+});
+
+const CUSTOM_PROCEDURE = `
+  <block type="procedures_defnoreturn">
+    <mutation><arg name="thời gian" varid="param_time"/></mutation>
+    <field name="NAME">chờ theo tham số</field>
+    <statement name="STACK">
+      <block type="ct_wait_ms">
+        <value name="MS"><block type="ct_procedure_parameter"><mutation index="0" name="thời gian" procedure="chờ theo tham số"></mutation></block></value>
+      </block>
+    </statement>
+  </block>
+  <block type="ct_when_started">
+    <statement name="DO">
+      <block type="procedures_callnoreturn">
+        <mutation name="chờ theo tham số"><arg name="thời gian"/></mutation>
+        <value name="ARG0"><shadow type="math_number"><field name="NUM">250</field></shadow></value>
+      </block>
+    </statement>
+  </block>`;
+
+test("Khối của tôi: tạo khối lệnh, thêm tham số, gọi lại và dịch sang C++/Python", async () => {
+  const ws = load(CUSTOM_PROCEDURE);
+  await Promise.resolve();
+  const flyout = myBlocksFlyoutItems(ws);
+  assert.equal(flyout[0].tagName.toLowerCase(), "button");
+  assert.equal(flyout[0].getAttribute("callbackKey"), "CT_CREATE_PROCEDURE");
+  assert.equal(flyout[0].getAttribute("text"), "Tạo khối...");
+  assert.ok(!flyout.some(item => item.getAttribute?.("type") === "ct_procedure_parameter"),
+    "tham số được đặt trực tiếp trên chữ ký khối, không còn phải tìm trong flyout");
+  assert.ok(flyout.some(item => item.getAttribute?.("type") === "procedures_callnoreturn"));
+  assert.ok(!flyout.some(item => item.getAttribute?.("type") === "procedures_defreturn"));
+
+  const definition = ws.getBlocksByType("procedures_defnoreturn", false)[0];
+  const parameterHeaderBlock = definition.getInput("CT_PARAM_0")?.connection?.targetBlock?.();
+  assert.ok(parameterHeaderBlock && !parameterHeaderBlock.isShadow(), "khối tham số trên chữ ký phải là block thường có thể kéo");
+  assert.equal(parameterHeaderBlock.type, "ct_procedure_parameter");
+  assert.equal(parameterHeaderBlock.parameterName_, "thời gian");
+  const parameterValueBlock = ws.getAllBlocks(false).find(block => block.type === "ct_procedure_parameter" && block.getParent()?.type === "ct_wait_ms");
+  assert.ok(parameterValueBlock, "tham số đã được đặt trong phần thân hàm và kết nối đúng đầu vào");
+  let owner = parameterValueBlock.getParent();
+  while (owner && owner.type !== "procedures_defnoreturn") owner = owner.getParent();
+  assert.equal(evaluateProgramValue(parameterValueBlock, { getVar: key => key === procedureParameterRuntimeKey(owner, 0) ? 375 : 0 }), 375);
+
+  const { main, functions } = generateProgram(ws);
+  const cleanMain = unmarkedCode(main);
+  const cleanFunctions = unmarkedCode(functions);
+  const functionName = cleanFunctions.match(/void (f_[A-Za-z0-9_]+)\(CTArg0 arg0\);/)?.[1];
+  assert.ok(functionName, cleanFunctions);
+  assert.ok(functionName.length <= 16, `tên hàm cần ngắn gọn: ${functionName}`);
+  assert.match(cleanFunctions, /template <typename CTArg0>/);
+  assert.ok(cleanFunctions.includes(`void ${functionName}(CTArg0 arg0) {`));
+  assert.ok(cleanFunctions.includes("delay(arg0);"));
+  assert.doesNotMatch(cleanFunctions, /float v_thoi_gian = 0;/, "tham số không bị khai báo thành biến toàn cục");
+  assert.ok(cleanMain.includes(`${functionName}(250);`));
+
+  const sketch = buildArduinoSketch(profileToConfig("esp32-devkit"), main, functions);
+  assert.ok(unmarkedCode(sketch).includes(`template <typename CTArg0>\nvoid ${functionName}(CTArg0 arg0)`));
+
+  const py = buildPythonOutput(profileToConfig("esp32-devkit"), main, functions).code;
+  assert.ok(py.includes(`def ${functionName}(arg0):`));
+  assert.ok(py.includes("delay(arg0)"));
+  assert.ok(py.includes(`${functionName}(250)`));
+  const compiled = pyCompile(py);
+  assert.equal(compiled.status, 0, compiled.stderr);
+
+  // XML do Blockly xuất ra phải giữ định nghĩa, tham số và lời gọi khi mở lại dự án.
+  const savedXml = Blockly.Xml.domToPrettyText(Blockly.Xml.workspaceToDom(ws));
+  const reopened = load(savedXml.replace(/^<xml[^>]*>|<\/xml>$/g, ""));
+  await Promise.resolve();
+  const reopenedDefinition = reopened.getBlocksByType("procedures_defnoreturn", false)[0];
+  const reopenedParameter = reopenedDefinition.getInput("CT_PARAM_0")?.connection?.targetBlock?.();
+  assert.ok(reopenedParameter && !reopenedParameter.isShadow(),
+    "khối tham số thường trên chữ ký vẫn xuất hiện sau khi lưu và mở lại dự án");
+  const reopenedOutput = generateProgram(reopened);
+  assert.ok(unmarkedCode(reopenedOutput.functions).includes(`void ${functionName}(CTArg0 arg0);`));
+  assert.ok(unmarkedCode(reopenedOutput.main).includes(`${functionName}(250);`));
+});
+
+
+test("tham số X độc lập với biến toàn cục X và tham số X của hàm khác", async () => {
+  const xml = `<variables><variable id="global_x">X</variable></variables>
+    <block type="procedures_defnoreturn"><mutation><arg name="X" varid="param_a"/></mutation><field name="NAME">ham A</field>
+      <statement name="STACK"><block type="ct_wait_ms"><value name="MS"><block type="ct_procedure_parameter"><mutation index="0" name="X" procedure="ham A"/></block></value><next><block type="variables_set"><field name="VAR" id="global_x">X</field><value name="VALUE">${num(3)}</value></block></next></block></statement>
+    </block>
+    <block type="procedures_defnoreturn"><mutation><arg name="X" varid="param_b"/></mutation><field name="NAME">ham B</field>
+      <statement name="STACK"><block type="ct_wait_ms"><value name="MS"><block type="ct_procedure_parameter"><mutation index="0" name="X" procedure="ham B"/></block></value></block></statement>
+    </block>
+    <block type="ct_when_started"><statement name="DO"><block type="procedures_callnoreturn"><mutation name="ham A"><arg name="X"/></mutation><value name="ARG0">${num(100)}</value>
+      <next><block type="procedures_callnoreturn"><mutation name="ham B"><arg name="X"/></mutation><value name="ARG0">${num(200)}</value></block></next>
+    </block></statement></block>`;
+  const ws = load(xml);
+  await Promise.resolve();
+  const { main, functions } = generateProgram(ws);
+  const f = unmarkedCode(functions);
+  const m = unmarkedCode(main);
+  assert.match(f, /float v_x = 0;/, "biến toàn cục X vẫn được khai báo riêng");
+  assert.match(f, /void f_ham_a\(CTArg0 arg0\) \{\s*delay\(arg0\);/);
+  assert.match(f, /void f_ham_b\(CTArg0 arg0\) \{\s*delay\(arg0\);/);
+  assert.match(f, /v_x = 3;/, "biến toàn cục X dùng bên trong hàm vẫn được sinh mã riêng");
+  assert.match(m, /f_ham_a\(100\);/);
+  assert.match(m, /f_ham_b\(200\);/);
+  const definitions = ws.getBlocksByType("procedures_defnoreturn", false);
+  assert.equal(definitions.length, 2);
+  const parameterHeaders = definitions.map(definition => definition.getInput("CT_PARAM_0")?.connection?.targetBlock?.());
+  assert.ok(parameterHeaders.every(block => block && !block.isShadow() && block.type === "ct_procedure_parameter"),
+    "mỗi hàm có một block X thường, có thể kéo, ngay trên chữ ký của chính nó");
+  assert.equal(parameterHeaders[0].procedureId_, definitions[0].id);
+  assert.equal(parameterHeaders[1].procedureId_, definitions[1].id);
+  assert.notEqual(parameterHeaders[0].procedureId_, parameterHeaders[1].procedureId_,
+    "tham số X thuộc hai định nghĩa độc lập");
+  assert.equal(myBlocksFlyoutItems(ws).filter(item => item.getAttribute?.("type") === "ct_procedure_parameter").length, 0);
+  ws.dispose();
+});
+
+test("khối tham số kéo được khỏi tiêu đề và tự tạo lại một bản mới", async () => {
+  const ws = load(`<block type="procedures_defnoreturn"><mutation><arg name="X" varid="param_drag"/></mutation><field name="NAME">ham keo tham so</field><statement name="STACK"><block type="ct_wait_ms"><value name="MS">${num(300)}</value></block></statement></block>`);
+  await Promise.resolve();
+  const definition = ws.getBlocksByType("procedures_defnoreturn", false)[0];
+  const input = definition.getInput("CT_PARAM_0");
+  const original = input.connection.targetBlock();
+  assert.ok(original && !original.isShadow());
+  const moveEvent = new Blockly.Events.BlockMove(original);
+  const eventsWereEnabled = Blockly.Events.isEnabled();
+  if (eventsWereEnabled) Blockly.Events.disable();
+  original.unplug(false);
+  if (eventsWereEnabled) Blockly.Events.enable();
+  moveEvent.recordNew();
+  moveEvent.setReason(["drag"]);
+  Blockly.Events.fire(moveEvent);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const replacement = input.connection.targetBlock();
+  assert.ok(replacement && !replacement.isShadow(), "ô tham số trên tiêu đề được điền lại bằng block kéo được");
+  assert.notEqual(replacement.id, original.id, "block mới là bản thay thế, block vừa kéo vẫn tồn tại độc lập");
+  assert.equal(original.procedureId_, definition.id, "block đã kéo vẫn thuộc đúng hàm gốc");
+  ws.dispose();
+});
+
+test("tên hàm tự tạo ngắn và từ chối tên trùng hoặc trùng sau chuẩn hóa", () => {
+  assert.equal(customProcedureCodeName("chạy động cơ"), "f_chay_dong_co");
+  assert.ok(customProcedureCodeName("đây là một tên hàm rất dài").length <= 16);
+
+  const ws = new Blockly.Workspace();
+  const first = ws.newBlock("procedures_defnoreturn");
+  first.setFieldValue("điều khiển", "NAME");
+  const second = ws.newBlock("procedures_defnoreturn");
+  const field = second.getField("NAME");
+  const validator = field.getValidator();
+  assert.equal(validator.call(field, "điều khiển"), null, "tên giống hệt không được chấp nhận");
+  assert.equal(validator.call(field, "dieu khien"), null, "tên khác dấu nhưng sinh cùng tên hàm cũng không được chấp nhận");
+  assert.equal(validator.call(field, "di chuyen"), "di chuyen", "tên khác được chấp nhận");
+  ws.dispose();
+});
+
+test("toolbox không còn cung cấp các khối PHÁT/NHẬN SỰ KIỆN", () => {
+  const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf-8");
+  assert.doesNotMatch(appSource, /type:\s*["']ct_on_receive["']/);
+  assert.doesNotMatch(appSource, /type:\s*["']ct_broadcast["']/);
 });
 
 test("chương trình không dùng khối mới thì không chèn hàm hỗ trợ", () => {

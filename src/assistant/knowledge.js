@@ -48,8 +48,6 @@ export const INFO = {
   ct_key_left: key("←"),
   ct_key_right: key("→"),
   ct_forever: I("Lặp mãi", "lap mai vo han loop forever mai mai lien tuc", "Chạy đi chạy lại các khối bên trong không bao giờ dừng. Dùng cho việc robot cần làm liên tục như dò line, tránh vật cản.", () => "Lặp lại mãi mãi", "Các khối đặt dưới khối này sẽ không bao giờ chạy tới."),
-  ct_on_receive: I("Khi nhận sự kiện", "nhan su kien thong bao event receive", "Chạy các khối bên trong mỗi khi có khối PHÁT SỰ KIỆN cùng tên.", a => `Khi nhận sự kiện ${a("NAME")}`),
-  ct_broadcast: I("Phát sự kiện", "phat gui su kien thong bao event broadcast", "Gửi một sự kiện để kích hoạt các khối KHI NHẬN SỰ KIỆN cùng tên. Giúp chia chương trình thành nhiều phần.", a => `Phát sự kiện ${a("NAME")}`),
   // ----- Điều khiển / vòng lặp -----
   ct_while: I("Lặp trong khi", "lap trong khi while vong lap dieu kien", "Lặp lại các khối bên trong chừng nào điều kiện còn đúng.", a => `Lặp trong khi ${a("COND")}`, "Nhớ có khối nào đó làm điều kiện sai, nếu không chương trình lặp mãi."),
   ct_repeat_until: I("Lặp cho đến khi", "lap cho den khi until vong lap dieu kien", "Lặp lại các khối bên trong cho đến khi điều kiện đúng.", a => `Lặp cho đến khi ${a("COND")}`),
