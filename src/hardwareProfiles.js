@@ -88,7 +88,7 @@ const ESP32_S3_PIN_RULES = {
 export const HARDWARE_PROFILES = {
   CT_BOARD: {
     id: "ct-robot-edu-board",
-    name: "CT ROBOT EDU BOARD (ESP32)",
+    name: "ESP32",
     description: "Bo mạch CT ROBOT EDU, giữ nguyên sơ đồ chân mặc định của dự án.",
     board: "CT ROBOT EDU (ESP32)",
     mcu: "ESP32",
@@ -743,8 +743,8 @@ export function buildArduinoSketch(config, generated, functions = "") {
   const noMotorsDefine = usesMotors ? "" : "#define CT_NO_MOTORS // chương trình không điều khiển động cơ\n";
 
   const runtime = isEsp32 ? ESP32_ROBOT_RUNTIME : isStm32 ? STM32_ROBOT_RUNTIME : AVR_ROBOT_RUNTIME;
-  const eventSection = functions
-    ? `\n// ===== Biến, danh sách và sự kiện (KHI NHẬN / PHÁT) =====\n${functions}\n`
+  const functionSection = functions
+    ? `\n// ===== Biến, danh sách và hàm tự tạo =====\n${functions}\n`
     : "";
   const body = (generated || "")
     .trimEnd()
@@ -752,5 +752,5 @@ export function buildArduinoSketch(config, generated, functions = "") {
     .map(line => (line ? `  ${line}` : line))
     .join("\n");
 
-  return `${includes.join("\n")}\n\n${buildArduinoHardwareHeader(config, parts)}${noMotorsDefine}${servoSetup}\n${parts?.prelude?.length ? parts.prelude.join("\n") + "\n" : ""}${usesProgramHelpers ? PROGRAM_CPP_HELPERS + "\n" : ""}${runtime}${eventSection}\nvoid setup() {\n  Serial.begin(115200);\n${btBegin}  robot.begin();\n${servoAttach}${parts?.setup?.length ? parts.setup.join("") : ""}\n  // ===== Chương trình từ Blockly =====\n${body}\n}\n\nvoid loop() {\n  // Chương trình Blockly chạy trong setup(). Dùng khối LẶP MÃI để chạy liên tục.\n}\n`;
+  return `${includes.join("\n")}\n\n${buildArduinoHardwareHeader(config, parts)}${noMotorsDefine}${servoSetup}\n${parts?.prelude?.length ? parts.prelude.join("\n") + "\n" : ""}${usesProgramHelpers ? PROGRAM_CPP_HELPERS + "\n" : ""}${runtime}${functionSection}\nvoid setup() {\n  Serial.begin(115200);\n${btBegin}  robot.begin();\n${servoAttach}${parts?.setup?.length ? parts.setup.join("") : ""}\n  // ===== Chương trình từ Blockly =====\n${body}\n}\n\nvoid loop() {\n  // Chương trình Blockly chạy trong setup(). Dùng khối LẶP MÃI để chạy liên tục.\n}\n`;
 }

@@ -142,7 +142,6 @@ export const INFO = {
   ct_map_range: I("Đổi thang đo", "doi thang map chuyen doi khoang gia tri", "Chuyển một giá trị từ thang đo này sang thang đo khác (ví dụ 0–1023 sang 0–100).", a => `đổi ${a("VALUE")} từ [${a("IN_MIN")}–${a("IN_MAX")}] sang [${a("OUT_MIN")}–${a("OUT_MAX")}]`),
   ct_calibrate: I("Hiệu chỉnh", "hieu chinh calibrate can chinh quay thang lech", "Chỉnh thời gian quay 1° và độ mạnh bánh trái/phải để robot đi thẳng và quay đúng góc.", a => `Hiệu chỉnh: quay 1° = ${a("TURN_MS")} ms, bánh trái ${a("LEFT")}%, bánh phải ${a("RIGHT")}%`),
   ct_gpio_write: I("Ghi GPIO", "ghi chan gpio bat tat output", "Đặt một chân GPIO lên mức cao hoặc thấp.", a => `Ghi chân GPIO ${a("PIN")} ở mức ${a("STATE")}`),
-  ct_gpio_read: I("Đọc GPIO", "doc chan gpio input", "Đọc mức của một chân GPIO.", a => `giá trị chân GPIO ${a("PIN")}`),
   ct_gpio_pwm: I("PWM GPIO", "pwm xung do sang toc do chan gpio", "Xuất xung PWM (0–100%) ra chân GPIO, dùng điều chỉnh độ sáng hoặc tốc độ.", a => `Xuất PWM ${a("VALUE")}% ra GPIO ${a("PIN")}`),
   ct_pin_mode: I("Đặt chế độ chân", "che do chan pinmode input output", "Chọn chân là ngõ vào (đọc) hay ngõ ra (ghi).", a => `Đặt chân ${a("PIN")} chế độ ${a("MODE")}`),
   ct_digital_write: I("Digital ghi", "digital write ghi so chan cao thap", "Ghi mức số (cao/thấp) ra một chân.", a => `Ghi digital chân ${a("PIN")} = ${a("VALUE", "STATE", "LEVEL")}`),

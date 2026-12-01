@@ -6,7 +6,7 @@
 - Tự cuộn khung mã tới dòng tương ứng nếu dòng đó đang nằm ngoài vùng nhìn.
 - Hỗ trợ generator dạng statement và value, bao gồm generator của extension được đăng ký muộn.
 - Với khối điều khiển/lặp, vùng tô sáng bao gồm phần mã con nằm bên trong; khi rê lên block con, chỉ đoạn mã của block con được đánh dấu.
-- Với `KHI NHẬN SỰ KIỆN`, vùng mã được liên kết tới phần thân hàm sự kiện thay vì phần `setup()`.
+- Với **Khối của tôi**, vùng mã được liên kết tới phần định nghĩa hàm tự tạo thay vì phần `setup()`.
 - Marker ánh xạ chỉ tồn tại trong bước nội bộ; được gỡ trước khi hiển thị, xuất `.ino` hoặc gửi mã sang máy chủ biên dịch.
 - Không đổi cấu trúc sketch, không thêm thư viện runtime và không thay đổi mã C++ cuối cùng ngoài nội dung block vốn đã được sinh.
 

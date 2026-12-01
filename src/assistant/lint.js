@@ -13,7 +13,7 @@
 import { getInfo } from "./knowledge.js";
 import { walk } from "./tree.js";
 
-const HATS = new Set(["ct_when_started", "ct_key_up", "ct_key_down", "ct_key_left", "ct_key_right", "ct_on_receive"]);
+const HATS = new Set(["ct_when_started", "ct_key_up", "ct_key_down", "ct_key_left", "ct_key_right"]);
 const label = type => getInfo(type)?.label || type;
 
 const SPEED = [-100, 100, "tốc độ", "%"];
@@ -52,7 +52,7 @@ for (const t of ["ctexp_turn_left_angle", "ctexp_turn_right_angle"]) {
 // Khối của các mạch STM32 (BLUE PILL / BLACK PILL / NUCLEO) dùng cùng giới hạn với khối core.
 
 const GPIO_WRITE = new Set(["ct_gpio_write", "ct_gpio_pwm", "ct_digital_write", "ct_analog_write"]);
-const GPIO_ANY = new Set([...GPIO_WRITE, "ct_gpio_read", "ct_digital_read", "ct_analog_read", "ct_pin_mode"]);
+const GPIO_ANY = new Set([...GPIO_WRITE, "ct_digital_read", "ct_analog_read", "ct_pin_mode"]);
 
 // Số cố định của khối (từ ô nhập hoặc khối số gắn vào) + vị trí để sửa nhanh.
 function numRef(node, name) {
@@ -72,7 +72,6 @@ const COMPARE = {
   GT: (a, b) => a > b, LT: (a, b) => a < b, EQ: (a, b) => a === b,
   GTE: (a, b) => a >= b, LTE: (a, b) => a <= b, NEQ: (a, b) => a !== b,
 };
-const eventKey = node => String(node.fields.NAME ?? "").trim().toLowerCase();
 
 export function lint(tree, ctx = {}) {
   const out = [];
@@ -100,7 +99,7 @@ export function lint(tree, ctx = {}) {
           : "Nhóm khối này không nằm dưới khối sự kiện nên sẽ không chạy.",
         head.isValue
           ? "Kéo nó vào một ô trống của khối khác (ví dụ ô điều kiện của khối NẾU)."
-          : "Kéo cả nhóm vào bên dưới KHI BẮT ĐẦU (hoặc một khối sự kiện khác).");
+          : "Kéo cả nhóm vào bên dưới KHI BẮT ĐẦU.");
     }
   }
 
@@ -108,7 +107,7 @@ export function lint(tree, ctx = {}) {
   if (starts.length > 1) {
     add("info", starts[1], "dup-start",
       `Có ${starts.length} khối KHI BẮT ĐẦU. Thứ tự chạy giữa chúng có thể gây khó hiểu.`,
-      "Gộp các khối vào một KHI BẮT ĐẦU, hoặc dùng PHÁT SỰ KIỆN để chia việc rõ ràng.");
+      "Gộp nội dung vào một KHI BẮT ĐẦU để chương trình dễ theo dõi.");
   }
 
   /* --- Từng khối --- */
@@ -228,18 +227,6 @@ export function lint(tree, ctx = {}) {
     }
   }
 
-  /* --- Sự kiện --- */
-  const receivers = new Map();
-  for (const n of all) if (n.type === "ct_on_receive") receivers.set(eventKey(n), n);
-  const broadcasts = new Set(all.filter(n => n.type === "ct_broadcast").map(eventKey));
-  for (const n of all) {
-    if (n.type === "ct_broadcast" && !receivers.has(eventKey(n))) {
-      add("warn", n, "no-receiver", `Chưa có khối KHI NHẬN SỰ KIỆN tên "${n.fields.NAME}" nên sự kiện này không kích hoạt gì.`, "Thêm khối KHI NHẬN SỰ KIỆN cùng tên, kiểm tra chính tả.");
-    }
-    if (n.type === "ct_on_receive" && !broadcasts.has(eventKey(n))) {
-      add("info", n, "no-sender", `Chưa có khối PHÁT SỰ KIỆN tên "${n.fields.NAME}" nên các khối này sẽ không chạy.`, "Thêm khối PHÁT SỰ KIỆN cùng tên ở nơi cần kích hoạt.");
-    }
-  }
   const keys = new Map();
   for (const n of all) {
     if (!/^ct_key_/.test(n.type)) continue;

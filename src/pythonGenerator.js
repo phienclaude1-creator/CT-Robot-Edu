@@ -30,8 +30,13 @@ const CT_EXPANSION_PROFILE_ID = "ct-expansion-esp32";
 const MARK = /\/\*__CT_BLOCK_(START|END):(.+?)__\*\//g;
 const INDENT = "    ";
 
-/** Python (MicroPython) hiện chỉ có runtime cho họ ESP32. */
+/** Mọi board đều xem/xuất được bản dịch Python (để học và tham khảo). */
 export function isPythonSupported(profile) {
+  return Boolean(profile);
+}
+
+/** Chỉ họ ESP32 có firmware MicroPython để chạy trực tiếp mã .py này. */
+export function canRunMicroPython(profile) {
   return profile?.platform === "esp32";
 }
 
@@ -585,7 +590,9 @@ export function buildPythonOutput(config, markedMain, markedFunctions = "") {
       `# Board: ${profile.board}`,
       `# MCU: ${profile.mcu}`,
       `# Hardware Profile: ${config.profileId}`,
-      "# Cách dùng: nạp firmware MicroPython cho board, lưu file này thành main.py (Thonny / mpremote), rồi reset.",
+      canRunMicroPython(profile)
+        ? "# Cách dùng: nạp firmware MicroPython cho board, lưu file này thành main.py (Thonny / mpremote), rồi reset."
+        : `# LƯU Ý: board ${profile.board} không chạy được MicroPython. Mã này chỉ để đọc/học; chân đánh số theo board gốc. Muốn nạp robot, hãy dùng C++.`,
       "",
     ].join("\n")
   );
@@ -595,9 +602,9 @@ export function buildPythonOutput(config, markedMain, markedFunctions = "") {
   // Dịch thân chương trình trước để biết cần chèn hàm phụ trợ nào (ct_div, millis, random, Serial...).
   // `context` giữ biến toàn cục: khai báo ở mức module, gán trong hàm thì tự thêm `global`.
   const context = { globals: new Set(), globalsUsed: new Set() };
-  const eventLines = cppToPython(markedFunctions, 0, context);
+  const functionLines = cppToPython(markedFunctions, 0, context);
   const mainLines = cppToPython(markedMain, 1, context);
-  const bodyText = [...eventLines, ...mainLines].map(l => l.text).join("\n");
+  const bodyText = [...functionLines, ...mainLines].map(l => l.text).join("\n");
   for (const helper of PY_HELPERS) {
     if (helper.use.test(bodyText)) add(helper.code);
   }
@@ -634,9 +641,9 @@ export function buildPythonOutput(config, markedMain, markedFunctions = "") {
     }
   }
 
-  if (eventLines.some(l => l.text)) {
-    add("\n# ===== Biến, danh sách và sự kiện (KHI NHẬN / PHÁT) =====");
-    out.push(...eventLines);
+  if (functionLines.some(l => l.text)) {
+    add("\n# ===== Biến, danh sách và hàm tự tạo =====");
+    out.push(...functionLines);
     add("");
   }
 

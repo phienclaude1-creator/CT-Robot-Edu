@@ -245,7 +245,6 @@ export function compileWorkspace(workspace, { profileId } = {}) {
   function unsupportedMessage(block) {
     if (/^ct_(text|join|serial_print)/.test(block.type) || block.type.startsWith("ct_text")) return "Khối chữ chưa hỗ trợ ở chế độ nạp nhanh (bản V1).";
     if (/^ct_list|^lists_/.test(block.type)) return "Khối danh sách chưa hỗ trợ ở chế độ nạp nhanh (bản V1).";
-    if (block.type === "ct_on_receive" || block.type === "ct_broadcast") return "Khối phát/nhận thông điệp chưa hỗ trợ ở chế độ nạp nhanh (bản V1).";
     return `Khối "${block.type}" chưa hỗ trợ ở chế độ nạp nhanh.`;
   }
 

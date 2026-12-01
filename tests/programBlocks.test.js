@@ -328,10 +328,14 @@ test("tên hàm tự tạo ngắn và từ chối tên trùng hoặc trùng sau 
   ws.dispose();
 });
 
-test("toolbox không còn cung cấp các khối PHÁT/NHẬN SỰ KIỆN", () => {
+test("khối PHÁT/NHẬN SỰ KIỆN đã được gỡ khỏi Blockly và bộ sinh mã", () => {
   const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf-8");
+  const blockSource = readFileSync(new URL("../src/robotBlocks.js", import.meta.url), "utf-8");
   assert.doesNotMatch(appSource, /type:\s*["']ct_on_receive["']/);
   assert.doesNotMatch(appSource, /type:\s*["']ct_broadcast["']/);
+  assert.equal(Blockly.Blocks.ct_on_receive, undefined);
+  assert.equal(Blockly.Blocks.ct_broadcast, undefined);
+  assert.doesNotMatch(blockSource, /ct_on_receive|ct_broadcast|eventRegistry|eventName\(/);
 });
 
 test("chương trình không dùng khối mới thì không chèn hàm hỗ trợ", () => {

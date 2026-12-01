@@ -61,7 +61,6 @@ const THEMES = [
   [/^ct_bt_|^stm32[a-z]+_bt_/, "giao tiếp Bluetooth"],
   [/^ct_led|^ct_buzzer|^stm32[a-z]+_(led|buzzer)/, "bật LED / còi"],
   [/humidity|temperature/, "đọc nhiệt độ / độ ẩm"],
-  [/^ct_(on_receive|broadcast)/, "chia việc bằng sự kiện"],
 ];
 
 function summarize(roots) {

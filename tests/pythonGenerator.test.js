@@ -68,9 +68,9 @@ test("luồng điều khiển: while, if/else if/else, for, thân rỗng có pas
   ]);
 });
 
-test("hàm sự kiện: bỏ prototype, def + pass khi rỗng", () => {
-  const out = texts(cppToPython("void ev_a();\nvoid ev_b();\n\nvoid ev_a() {\n  robot.stop();\n}\n\nvoid ev_b() {\n}\n"));
-  assert.deepEqual(out.filter(Boolean), ["def ev_a():", "    robot.stop()", "def ev_b():", "    pass"]);
+test("hàm tự tạo: bỏ prototype, def + pass khi rỗng", () => {
+  const out = texts(cppToPython("void f_a();\nvoid f_b();\n\nvoid f_a() {\n  robot.stop();\n}\n\nvoid f_b() {\n}\n"));
+  assert.deepEqual(out.filter(Boolean), ["def f_a():", "    robot.stop()", "def f_b():", "    pass"]);
 });
 
 test("cú pháp C++ lạ không làm hỏng file: thành chú thích", () => {
@@ -86,13 +86,13 @@ test("ESP32: chương trình hoàn chỉnh, hợp lệ cú pháp, có cấu hìn
     `${mark("w", "while (true) {")}`,
     `  ${mark("f", "robot.forward(80, 1);")}`,
     `}`,
-    "ev_go();",
+    "f_go();",
   ].join("\n");
-  const { code } = buildPythonOutput(cfg, main, "void ev_go();\n\nvoid ev_go() {\n  robot.stop();\n}\n");
+  const { code } = buildPythonOutput(cfg, main, "void f_go();\n\nvoid f_go() {\n  robot.stop();\n}\n");
   assert.match(code, /LEFT_IN1 = 25/);
   assert.match(code, /def chuong_trinh\(\):/);
   assert.match(code, /    while True:\n        robot\.forward\(80, 1\)/);
-  assert.match(code, /def ev_go\(\):\n    robot\.stop\(\)/);
+  assert.match(code, /def f_go\(\):\n    robot\.stop\(\)/);
   assert.match(code, /robot\.begin\(\)\ntry:\n    chuong_trinh\(\)\nexcept KeyboardInterrupt:\n    robot\.stop\(\)/);
   assert.doesNotMatch(code, /__CT_BLOCK/);
   assert.doesNotMatch(code, /BT_SERIAL = /, "không dùng Bluetooth thì không khởi tạo UART");
@@ -162,13 +162,13 @@ test("CT Expansion: chỉ chèn phần mạch mở rộng mà chương trình d�
   assertValidPython(all);
 });
 
-test("board chưa hỗ trợ (AVR/STM32): trả thông báo, không sinh mã giả", () => {
+test("board AVR: vẫn dịch được Python, kèm ghi chú board không chạy MicroPython", () => {
   const nano = HARDWARE_PROFILES.ARDUINO_NANO_L298N;
-  assert.equal(isPythonSupported(nano), false);
-  const { code, blockRanges } = buildPythonOutput(profileToConfig(nano.id), "robot.stop();\n");
-  assert.match(code, /chưa có runtime Python/);
-  assert.doesNotMatch(code, /def chuong_trinh/);
-  assert.deepEqual(blockRanges, {});
+  assert.equal(isPythonSupported(nano), true);
+  const { code } = buildPythonOutput(profileToConfig(nano.id), "robot.stop();\n");
+  assert.match(code, /không chạy được MicroPython/);
+  assert.match(code, /def chuong_trinh/);
+  assertValidPython(code);
 });
 
 test("chưa có khối nào: trả placeholder", () => {
@@ -297,11 +297,11 @@ test("vòng lặp: for tổng quát, do-while và hàm có tham số", () => {
 
 test("biến toàn cục: gán trong hàm tự thêm `global`", () => {
   const cfg = profileToConfig(HARDWARE_PROFILES.ESP32_L298N.id);
-  const functions = "void ev_go();\n\nint counter = 0;\nvoid ev_go() {\n  counter++;\n  int local = 1;\n  local++;\n}\n";
-  const main = "counter = 5;\nev_go();\n";
+  const functions = "void f_go();\n\nint counter = 0;\nvoid f_go() {\n  counter++;\n  int local = 1;\n  local++;\n}\n";
+  const main = "counter = 5;\nf_go();\n";
   const { code } = buildPythonOutput(cfg, main, functions);
-  assert.match(code, /def ev_go\(\):\n    global counter\n    counter \+= 1\n    local = 1\n    local \+= 1/);
-  assert.match(code, /def chuong_trinh\(\):\n    global counter\n    counter = 5\n    ev_go\(\)/);
+  assert.match(code, /def f_go\(\):\n    global counter\n    counter \+= 1\n    local = 1\n    local \+= 1/);
+  assert.match(code, /def chuong_trinh\(\):\n    global counter\n    counter = 5\n    f_go\(\)/);
   assertValidPython(code);
   const run = runPython(code);
   if (run) assert.equal(run.status, 0, run.stderr), assert.match(run.stdout, /RUN-OK/);
@@ -361,4 +361,12 @@ test("chân bị tắt (None) không làm runtime sập khi robot.begin()", () =
   assertValidPython(code);
   const run = runPython(code);
   if (run) assert.equal(run.status, 0, run.stderr), assert.match(run.stdout, /RUN-OK/);
+});
+
+test("mọi hardware profile đều dịch ra Python hợp lệ", () => {
+  for (const profile of Object.values(HARDWARE_PROFILES)) {
+    const { code } = buildPythonOutput(profileToConfig(profile.id), "robot.forward(50, 1);\nrobot.stop();\n");
+    assert.match(code, /def chuong_trinh/, profile.id);
+    assertValidPython(code);
+  }
 });

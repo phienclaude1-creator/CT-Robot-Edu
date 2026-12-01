@@ -35,6 +35,11 @@ test("chỉ còn MỘT khối NẾU: controls_ifelse đã bị gỡ", () => {
   assert.equal(javascriptGenerator.forBlock.controls_ifelse, undefined);
 });
 
+test("khối ĐỌC GPIO kiểu cũ đã được gỡ; vẫn giữ helper GPIO dùng bởi extension STM32", () => {
+  assert.equal(Blockly.Blocks.ct_gpio_read, undefined);
+  assert.equal(javascriptGenerator.forBlock.ct_gpio_read, undefined);
+});
+
 test("khối NẾU có nhãn tiếng Việt và thêm được nhánh NẾU KHÔNG THÌ bằng mutation", () => {
   const ws = new Blockly.Workspace();
   const block = ws.newBlock("controls_if");

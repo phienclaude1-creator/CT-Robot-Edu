@@ -1,5 +1,5 @@
 /* CT ROBOT EDU offline app-shell cache. API requests and build jobs are never cached. */
-const CACHE_NAME = "ct-robot-edu-shell-v2";
+const CACHE_NAME = "ct-robot-edu-shell-v3";
 const APP_SHELL = ["/", "/index.html", "/sw.js"];
 
 self.addEventListener("install", event => {

@@ -946,14 +946,6 @@ Blockly.Blocks["ct_gpio_write"] = {
 };
 javascriptGenerator.forBlock["ct_gpio_write"] = block => `gpioWrite(${valueCode(block, "PIN", "2")}, ${block.getFieldValue("STATE")});\n`;
 
-Blockly.Blocks["ct_gpio_read"] = {
-  init() {
-    this.jsonInit({ message0: "ĐỌC GPIO %1", args0: [{ type: "input_value", name: "PIN", check: ANY_VALUE }], output: "Number", colour: "#0f766e" });
-    gpioPinShadow(this.getInput("PIN"));
-  },
-};
-javascriptGenerator.forBlock["ct_gpio_read"] = block => [ `gpioRead(${valueCode(block, "PIN", "2")})`, javascriptGenerator.ORDER_ATOMIC ];
-
 Blockly.Blocks["ct_gpio_pwm"] = {
   init() {
     this.jsonInit({
@@ -1214,73 +1206,10 @@ javascriptGenerator.forBlock["ct_calibrate"] = function (block) {
 };
 
 
-/* =====================================================
-   SỰ KIỆN: KHI NHẬN / PHÁT (giống "when I receive" / "broadcast")
-   Mỗi tên sự kiện thành một hàm void ev_<tên>(). PHÁT gọi hàm đó ngay.
-   Robot chạy một luồng nên không có chuyện chạy song song.
-===================================================== */
-
-let eventRegistry = null;
-
-function eventName(raw) {
-  let s = String(raw || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .replace(/[^A-Za-z0-9_]/g, "_")
-    .replace(/^_+|_+$/g, "");
-  if (!s) s = "su_kien";
-  if (/^[0-9]/.test(s)) s = "e_" + s;
-  return s;
-}
-
-Blockly.Blocks["ct_on_receive"] = {
-  init() {
-    this.jsonInit({
-      message0: "KHI NHẬN SỰ KIỆN %1",
-      args0: [{ type: "field_input", name: "NAME", text: "bat_dau" }],
-      message1: "%1",
-      args1: [{ type: "input_statement", name: "DO" }],
-      colour: colour.event,
-      tooltip: "Chạy các khối bên trong khi có sự kiện này được PHÁT.",
-    });
-  },
-};
-
-javascriptGenerator.forBlock["ct_on_receive"] = function (block) {
-  const name = eventName(block.getFieldValue("NAME"));
-  const body = javascriptGenerator.statementToCode(block, "DO");
-  if (eventRegistry) {
-    // Khối KHI NHẬN không sinh lệnh trong setup(); map nó vào thân hàm sự kiện.
-    eventRegistry.receivers[name] = (eventRegistry.receivers[name] || "") + markBlockCode(block.id, body);
-  }
-  return ""; // không chạy trong setup(), chỉ chạy khi được PHÁT
-};
-
-Blockly.Blocks["ct_broadcast"] = {
-  init() {
-    this.jsonInit({
-      message0: "PHÁT SỰ KIỆN %1",
-      args0: [{ type: "field_input", name: "NAME", text: "bat_dau" }],
-      previousStatement: null,
-      nextStatement: null,
-      colour: colour.event,
-      tooltip: "Gửi sự kiện: tất cả khối KHI NHẬN SỰ KIỆN cùng tên sẽ chạy.",
-    });
-  },
-};
-
-javascriptGenerator.forBlock["ct_broadcast"] = function (block) {
-  const name = eventName(block.getFieldValue("NAME"));
-  if (eventRegistry) eventRegistry.broadcasts.add(name);
-  return `ev_${name}();\n`;
-};
-
 /**
  * Sinh toàn bộ chương trình.
  * main: code cho setup() (từ KHI BẮT ĐẦU)
- * functions: khai báo + định nghĩa các hàm sự kiện (đặt trước setup())
+ * functions: khai báo biến/danh sách và định nghĩa các khối tự tạo (đặt trước setup())
  */
 /* Mọi khối ct_* có ô giá trị đều để ô nằm ngang: lồng nhiều biểu thức thì khối dài ra theo chiều ngang. */
 for (const type of Object.keys(Blockly.Blocks)) {
@@ -1330,34 +1259,16 @@ javascriptGenerator.forBlock["procedures_callnoreturn"] = function (block, gener
 export function generateProgram(workspace) {
   // Instrument tại thời điểm sinh mã để bao gồm cả generator của extension đăng ký muộn.
   instrumentBlocklyGenerator(javascriptGenerator);
-  eventRegistry = { receivers: {}, broadcasts: new Set() };
   activeCustomProcedureDefinitions = [];
 
   try {
     const main = javascriptGenerator.workspaceToCode(workspace);
-
-    const names = new Set([
-      ...eventRegistry.broadcasts,
-      ...Object.keys(eventRegistry.receivers),
-    ]);
-
     const declarations = buildProgramDeclarations(workspace);
     const procedurePrototypes = activeCustomProcedureDefinitions.map(item => item.prototype).join("\n");
     const procedureDefinitions = activeCustomProcedureDefinitions.map(item => item.definition).join("\n");
-
-    const eventPrototypes = [];
-    const eventDefinitions = [];
-    for (const name of names) {
-      eventPrototypes.push(`void ev_${name}();`);
-      const body = eventRegistry.receivers[name] || "";
-      eventDefinitions.push(`void ev_${name}() {\n${body}}\n`);
-    }
-
-    const sections = [declarations, procedurePrototypes, procedureDefinitions,
-      eventPrototypes.join("\n"), eventDefinitions.join("\n")].filter(Boolean);
+    const sections = [declarations, procedurePrototypes, procedureDefinitions].filter(Boolean);
     return { main, functions: sections.join("\n\n") };
   } finally {
-    eventRegistry = null;
     activeCustomProcedureDefinitions = null;
   }
 }

@@ -76,20 +76,6 @@ test("lint: servo, chia cho 0, NẾU thiếu điều kiện", () => {
   for (const rule of ["range", "div-zero", "empty-input"]) assert.ok(r.includes(rule), rule);
 });
 
-test("lint: sự kiện không khớp", () => {
-  const t = tree(n("ct_when_started", { s: { DO: n("ct_broadcast", { f: { NAME: "Xin_chao" } }) } }),
-    n("ct_on_receive", { f: { NAME: "khac" }, s: { DO: n("ct_stop") } }));
-  const r = rules(t);
-  assert.ok(r.includes("no-receiver"));
-  assert.ok(r.includes("no-sender"));
-});
-
-test("lint: khớp tên sự kiện không phân biệt hoa thường", () => {
-  const t = tree(n("ct_when_started", { s: { DO: n("ct_broadcast", { f: { NAME: "Go" } }) } }),
-    n("ct_on_receive", { f: { NAME: "go" }, s: { DO: n("ct_stop") } }));
-  assert.deepEqual(rules(t), []);
-});
-
 test("lint: khối không dùng được với phần cứng và chân ESP32 chỉ đọc", () => {
   const ctx = { platform: "esp32", boardName: "ESP32", isUnavailable: t => t === "ct_led", reserved: new Map([[12, "motor"]]) };
   const body = n("ct_led", { f: { STATE: "ON" } },

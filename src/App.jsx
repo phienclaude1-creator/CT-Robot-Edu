@@ -9,7 +9,7 @@ import * as Blockly from "blockly";
 
 import { generateProgram, setActiveHardwareProfile } from "./robotBlocks";
 import { getHighlightedLineIndexes, stripBlockCodeMarkers } from "./codeSourceMap.js";
-import { buildPythonOutput, PYTHON_PLACEHOLDER } from "./pythonGenerator.js";
+import { buildPythonOutput, isPythonSupported, canRunMicroPython, PYTHON_PLACEHOLDER } from "./pythonGenerator.js";
 import { BLUETOOTH_TOOLBOX_CATEGORY } from "./bluetoothBlocks";
 import { migrateLegacyBlockXml } from "./legacyMigration.js";
 import { COMPACT_RENDERER } from "./compactRenderer.js";
@@ -1209,8 +1209,8 @@ export default function App() {
   const selectedProfile =
     Object.values(HARDWARE_PROFILES).find(p => p.id === hardwareConfig.profileId) || HARDWARE_PROFILES.ARDUINO_NANO_L298N;
 
-  // Native ROM-bootloader upload uses compiled C++; MicroPython is intentionally not part of this flow.
-  const pythonSupported = false;
+  // Xem/xuất bản dịch Python cho mọi board; việc nạp board vẫn đi qua C++ (bootloader gốc).
+  const pythonSupported = isPythonSupported(selectedProfile);
 
   // STM32 dùng tên chân của chip (PA0, PB12...), các board khác dùng số GPIO.
   const pinsAreNamed = selectedProfile.platform === "stm32";
@@ -2059,7 +2059,9 @@ export default function App() {
                     className={codeLanguage === "python" ? "active" : ""}
                     onClick={() => setCodeLanguage("python")}
                     disabled={!pythonSupported}
-                    title="Nạp trực tiếp qua bootloader gốc sử dụng C++; MicroPython không cần và không được dùng trong luồng này"
+                    title={canRunMicroPython(selectedProfile)
+                      ? "Xem mã MicroPython (xuất main.py rồi nạp bằng Thonny / mpremote)"
+                      : "Xem/xuất bản dịch Python để tham khảo. Board này không chạy MicroPython, hãy nạp bằng C++."}
                   >
                     Python
                   </button>

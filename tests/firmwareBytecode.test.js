@@ -174,13 +174,11 @@ t("khối còi kêu 200 ms rồi mới chạy tiếp", () => {
   assert.ok(at >= 200 && at <= 203, `LED lúc ${at}`);
 });
 
-t("khối chữ / danh sách / thông điệp báo lỗi rõ ràng và chỉ đúng khối", () => {
+t("khối chữ / danh sách báo lỗi rõ ràng và chỉ đúng khối", () => {
   const { result } = build(started(`<block type="ct_serial_print">${val("TEXT", `<block type="ct_text"><field name="TEXT">a</field></block>`)}</block>`));
   assert.equal(result.ok, false);
   assert.match(result.errors[0].message, /chưa hỗ trợ/);
   assert.ok(result.errors[0].blockId);
-  const bc = build(started(`<block type="ct_broadcast"><field name="EVENT">x</field></block>`));
-  assert.equal(bc.result.ok, false);
 });
 
 t("gói đúng header, CRC, giới hạn dung lượng Blue Pill và mã mạch", () => {
