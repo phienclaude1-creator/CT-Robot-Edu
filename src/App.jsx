@@ -14,7 +14,7 @@ import { BLUETOOTH_TOOLBOX_CATEGORY } from "./bluetoothBlocks";
 import { migrateLegacyBlockXml } from "./legacyMigration.js";
 import { COMPACT_RENDERER } from "./compactRenderer.js";
 import { registerProgramToolbox } from "./programBlocks.js";
-import { evaluateProgramValue, runProgramStatement, isProgramValueType, isProgramBooleanType, toNumber } from "./simulatorPrograms.js";
+import { evaluateProgramValue, runProgramStatement, isProgramValueType, isProgramBooleanType, toNumber, withProcedureArguments } from "./simulatorPrograms.js";
 import { filterToolbox, getExtensionToolboxCategories, setActiveExtensionProfile } from "./extensions";
 import "./App.css";
 import RobotSimulator from "./RobotSimulator";
@@ -480,37 +480,22 @@ function executeBlockChain(
         if (procedureDepth >= 20) break; // Ngăn đệ quy không giới hạn làm treo mô phỏng.
         const definition = Blockly.Procedures.getDefinition(block.getFieldValue("NAME"), workspace);
         if (!definition || definition.isEnabled?.() === false) break;
-        const parameterModels = definition.getVarModels?.() || [];
-        const previousValues = parameterModels.map(model => ({
-          id: model.getId(),
-          name: model.name,
-          hadId: Object.prototype.hasOwnProperty.call(variables, model.getId()),
-          idValue: variables[model.getId()],
-          hadName: Object.prototype.hasOwnProperty.call(variables, model.name),
-          nameValue: variables[model.name],
-        }));
-        try {
-          parameterModels.forEach((model, index) => {
-            const value = evaluateAny(block.getInputTargetBlock(`ARG${index}`), workspace, variables);
-            variables[model.getId()] = value;
-            variables[model.name] = value;
-          });
-          const signal = executeBlockChain(
+        const argumentNames = definition.arguments_ || (definition.getVarModels?.() || []).map(model => model.name);
+        // Tính tất cả đối số trước khi ghi tham số mới để giữ đúng giá trị
+        // của lời gọi bên ngoài khi khối tự tạo gọi đệ quy chính nó.
+        const argumentValues = argumentNames.map((_, index) =>
+          evaluateAny(block.getInputTargetBlock(`ARG${index}`), workspace, variables)
+        );
+        const signal = withProcedureArguments(definition, argumentValues, variables, () =>
+          executeBlockChain(
             definition.getInputTargetBlock("STACK"),
             workspace,
             commands,
             variables,
             procedureDepth + 1
-          );
-          if (signal) return signal;
-        } finally {
-          for (const saved of previousValues) {
-            if (saved.hadId) variables[saved.id] = saved.idValue;
-            else delete variables[saved.id];
-            if (saved.hadName) variables[saved.name] = saved.nameValue;
-            else delete variables[saved.name];
-          }
-        }
+          )
+        );
+        if (signal) return signal;
         break;
       }
 
@@ -2048,7 +2033,7 @@ export default function App() {
 
               <div>
                 <b>
-                  {codeLanguage === "python" ? "MÃ PYTHON (MicroPython)" : "MÃ ARDUINO"}
+                  {codeLanguage === "python" ? "MÃ PYTHON (MicroPython)" : "MÃ BIÊN DỊCH"}
                 </b>
 
                 <span>

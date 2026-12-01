@@ -42,6 +42,24 @@ const key = arrow =>
   );
 
 export const INFO = {
+  procedures_defnoreturn: I(
+    "Định nghĩa khối tự tạo",
+    "tao khoi cua toi dinh nghia ham lenh rieng my blocks",
+    "Đây là nơi ghép các khối lệnh có sẵn thành một khối riêng. Khi gọi khối này, các lệnh bên trong sẽ được thực hiện theo thứ tự.",
+    (_a, node) => `Định nghĩa khối tự tạo “${node?.texts?.NAME || node?.fields?.NAME || "khối mới"}”`
+  ),
+  procedures_callnoreturn: I(
+    "Gọi khối tự tạo",
+    "goi chay su dung ham khoi cua toi my blocks",
+    "Thực hiện các lệnh đã đặt bên trong khối tự tạo tương ứng. Các giá trị ở ô tham số được truyền vào lần gọi này.",
+    (_a, node) => `Gọi khối “${node?.texts?.NAME || node?.fields?.NAME || "tự tạo"}”`
+  ),
+  ct_procedure_parameter: I(
+    "Tham số của khối tự tạo",
+    "tham so x dau vao gia tri bien cuc bo ham rieng",
+    "Lấy giá trị được truyền vào tham số cùng vị trí của khối tự tạo. Tham số chỉ thuộc hàm đó, không phải biến toàn cục.",
+    (_a, node) => `Giá trị tham số “${node?.texts?.LABEL || node?.fields?.LABEL || "X"}”`
+  ),
   ct_when_started: I("Khi bắt đầu", "bat dau khoi dong start chay chuong trinh mo dau", "Điểm xuất phát của chương trình: các khối bên trong chạy một lần khi robot khởi động.", () => "Khi bắt đầu chương trình"),
   ct_key_up: key("↑"),
   ct_key_down: key("↓"),

@@ -8,6 +8,7 @@
  */
 import * as Blockly from "blockly";
 import "blockly/blocks";
+import * as VietnameseMessages from "blockly/msg/vi";
 import { javascriptGenerator } from "blockly/javascript";
 import { ANY_VALUE, applyShadowDefaults, inlineValueInputs, numberShadowXml } from "./valueSlots.js";
 import { unmarkedCode } from "./codeSourceMap.js";
@@ -16,13 +17,37 @@ import { LIST_TYPE } from "./programRuntime.js";
 export { LIST_TYPE };
 
 
-// Nhãn tiếng Việt cho hệ thống khối tự tạo (tương tự Scratch).
+// Dùng bộ thông điệp Blockly tiếng Việt cho toàn bộ menu chuột phải, khối chuẩn,
+// hộp thoại và các thao tác trên vùng lập trình. Các mục hiển thị chưa tự nhiên
+// được hiệu chỉnh thêm bên dưới để thống nhất thuật ngữ của CT Robot EDU.
+Blockly.setLocale(VietnameseMessages);
+
 Object.assign(Blockly.Msg, {
+  ADD_COMMENT: "Thêm nhận xét",
+  REMOVE_COMMENT: "Xóa nhận xét",
+  DUPLICATE_BLOCK: "Sao chép khối",
+  DELETE_BLOCK: "Xóa khối",
+  DELETE_X_BLOCKS: "Xóa %1 khối",
+  DELETE_ALL_BLOCKS: "Xóa tất cả khối",
+  CLEAN_UP: "Sắp xếp lại các khối",
+  COLLAPSE_BLOCK: "Thu gọn khối",
+  COLLAPSE_ALL: "Thu gọn tất cả khối",
+  EXPAND_BLOCK: "Mở rộng khối",
+  EXPAND_ALL: "Mở rộng tất cả khối",
+  DISABLE_BLOCK: "Vô hiệu hóa khối",
+  ENABLE_BLOCK: "Kích hoạt khối",
+  EXTERNAL_INPUTS: "Đầu vào bên ngoài",
+  INLINE_INPUTS: "Đầu vào cùng dòng",
+  HELP: "Trợ giúp",
+  UNDO: "Hoàn tác",
+  REDO: "Làm lại",
   PROCEDURES_DEFNORETURN_TITLE: "TẠO KHỐI",
-  PROCEDURES_DEFNORETURN_PROCEDURE: "khối",
+  PROCEDURES_DEFNORETURN_PROCEDURE: "khối mới",
   PROCEDURES_DEFNORETURN_DO: "thực hiện",
+  PROCEDURES_DEFNORETURN_COMMENT: "Mô tả khối tự tạo này...",
   PROCEDURES_DEFNORETURN_TOOLTIP: "Tạo một khối lệnh riêng bằng cách ghép các khối có sẵn. Có thể thêm tham số trong biểu tượng cài đặt.",
-  PROCEDURES_CALLNORETURN_TOOLTIP: "Gọi và chạy khối lệnh do bạn tự tạo.",
+  PROCEDURES_CALLNORETURN_TOOLTIP: "Gọi và thực hiện khối lệnh do bạn tự tạo: %1.",
+  PROCEDURES_CALL_DISABLED_DEF_WARNING: "Không thể gọi khối tự tạo '%1' vì khối định nghĩa đang bị vô hiệu hóa.",
   PROCEDURES_BEFORE_PARAMS: "với:",
   PROCEDURES_CALL_BEFORE_PARAMS: "với:",
   PROCEDURES_MUTATORCONTAINER_TITLE: "tham số",
@@ -30,6 +55,8 @@ Object.assign(Blockly.Msg, {
   PROCEDURES_MUTATORARG_TITLE: "tên tham số:",
   PROCEDURES_MUTATORARG_TOOLTIP: "Thêm một tham số để khối tự tạo nhận giá trị khi được gọi.",
   PROCEDURES_DEF_DUPLICATE_WARNING: "Tên tham số bị trùng. Hãy đặt mỗi tham số một tên khác nhau.",
+  PROCEDURES_HIGHLIGHT_DEF: "Làm nổi bật phần định nghĩa khối",
+  PROCEDURES_CREATE_DO: "Tạo khối gọi",
 });
 
 const COLOUR = {
@@ -60,6 +87,31 @@ function findDuplicateProcedure(workspace, name, currentBlock = null) {
   ) || null;
 }
 
+/** Mô hình tham số giả lập: có name/getId cho Blockly serializer nhưng KHÔNG đăng ký vào VariableMap. */
+function makeProcedureParameterModel(name, id) {
+  const stableId = String(id || `ct_param_${String(name || "arg")}`);
+  return { name: String(name || "X"), getId: () => stableId };
+}
+
+function setProcedureDefinitionParameters(block, names, ids = []) {
+  block.arguments_ = [...names];
+  block.paramIds_ = block.arguments_.map((_, index) => String(ids[index] || `${block.id}_param_${index}`));
+  block.argumentVarModels_ = block.arguments_.map((name, index) =>
+    makeProcedureParameterModel(name, block.paramIds_[index])
+  );
+}
+
+function procedureMutationArgs(mutation) {
+  const names = [];
+  const ids = [];
+  for (const child of Array.from(mutation?.childNodes || [])) {
+    if (child.nodeName?.toLowerCase() !== "arg") continue;
+    names.push(child.getAttribute("name") || `X${names.length + 1}`);
+    ids.push(child.getAttribute("paramId") || "");
+  }
+  return { names, ids };
+}
+
 // Gắn kiểm tra tên vào cả khối mới lẫn khối được nạp từ dự án đã lưu.
 const procedureDefinitionBlock = Blockly.Blocks.procedures_defnoreturn;
 if (procedureDefinitionBlock?.init && !procedureDefinitionBlock.__ctNameValidationInstalled) {
@@ -82,6 +134,161 @@ if (procedureDefinitionBlock?.init && !procedureDefinitionBlock.__ctNameValidati
     }
   };
   procedureDefinitionBlock.__ctNameValidationInstalled = true;
+}
+
+// Quan trọng: Blockly mặc định tạo VariableModel toàn cục cho từng tham số thủ tục.
+// Ghi đè các điểm tạo/lưu tham số để dùng mô hình cục bộ, không gọi createVariable/getVariable.
+if (procedureDefinitionBlock && !procedureDefinitionBlock.__ctScopedArgumentsInstalled) {
+  procedureDefinitionBlock.domToMutation = function (mutation) {
+    const { names, ids } = procedureMutationArgs(mutation);
+    setProcedureDefinitionParameters(this, names, ids);
+    this.updateParams_?.();
+    Blockly.Procedures.mutateCallers(this);
+    this.setStatements_?.(mutation.getAttribute("statements") !== "false");
+  };
+
+  procedureDefinitionBlock.loadExtraState = function (state) {
+    const params = Array.isArray(state?.params) ? state.params : [];
+    setProcedureDefinitionParameters(
+      this,
+      params.map((param, index) => param?.name || `X${index + 1}`),
+      params.map(param => param?.id || "")
+    );
+    this.updateParams_?.();
+    Blockly.Procedures.mutateCallers(this);
+    this.setStatements_?.(state?.hasStatements === false ? false : true);
+  };
+
+  // Blockly.Xml.variablesToDom() thu thập getVarModels() của mọi block.
+  // Tham số không phải biến trong VariableMap, nên không được xuất vào <variables>.
+  procedureDefinitionBlock.getVarModels = function () { return []; };
+
+  // Menu chuột phải mặc định của Blockly còn có mục "tạo biến lấy giá trị" cho
+  // từng tham số. Bỏ các mục đó vì tham số nay là p0/p1 cục bộ, không phải biến.
+  if (procedureDefinitionBlock.customContextMenu && !procedureDefinitionBlock.__ctScopedParameterMenuInstalled) {
+    const originalContextMenu = procedureDefinitionBlock.customContextMenu;
+    procedureDefinitionBlock.customContextMenu = function (options) {
+      originalContextMenu.call(this, options);
+      const parameterMenuLabels = new Set((this.argumentVarModels_ || []).map(model =>
+        Blockly.Msg.VARIABLES_SET_CREATE_GET?.replace("%1", model.name)
+      ));
+      for (let index = options.length - 1; index >= 0; index -= 1) {
+        if (parameterMenuLabels.has(options[index]?.text)) options.splice(index, 1);
+      }
+    };
+    procedureDefinitionBlock.__ctScopedParameterMenuInstalled = true;
+  }
+
+  procedureDefinitionBlock.compose = function (containerBlock) {
+    const names = [];
+    const ids = [];
+    let paramBlock = containerBlock.getInputTargetBlock("STACK");
+    while (paramBlock && !paramBlock.isInsertionMarker?.()) {
+      names.push(String(paramBlock.getFieldValue("NAME") || "X"));
+      ids.push(paramBlock.id);
+      paramBlock = paramBlock.nextConnection?.targetBlock() || null;
+    }
+    setProcedureDefinitionParameters(this, names, ids);
+    this.updateParams_?.();
+    Blockly.Procedures.mutateCallers(this);
+
+    const statements = containerBlock.getFieldValue("STATEMENTS");
+    if (statements !== null) {
+      const hasStatements = statements === "TRUE";
+      if (hasStatements !== this.hasStatements_) {
+        if (hasStatements) {
+          this.setStatements_(true);
+          this.statementConnection_?.reconnect(this, "STACK");
+          this.statementConnection_ = null;
+        } else {
+          const stackConnection = this.getInput("STACK")?.connection;
+          this.statementConnection_ = stackConnection?.targetConnection || null;
+          if (this.statementConnection_) {
+            const stackBlock = stackConnection.targetBlock();
+            stackBlock?.unplug();
+            stackBlock?.bumpNeighbours();
+          }
+          this.setStatements_(false);
+        }
+      }
+    }
+  };
+
+  procedureDefinitionBlock.__ctScopedArgumentsInstalled = true;
+}
+
+// Khối tham số trong mutator chỉ là nhãn văn bản. Không tạo/xóa biến toàn cục khi sửa tên.
+const procedureMutatorArgumentBlock = Blockly.Blocks.procedures_mutatorarg;
+if (procedureMutatorArgumentBlock && !procedureMutatorArgumentBlock.__ctNoGlobalVariableArguments) {
+  procedureMutatorArgumentBlock.validator_ = function (candidate) {
+    const sourceBlock = this.getSourceBlock?.();
+    const clean = String(candidate ?? "").replace(/[\s\xa0]+/g, " ").trim();
+    if (!clean) return null;
+    const workspace = sourceBlock?.workspace;
+    const duplicate = workspace?.getAllBlocks?.(false)?.some(block =>
+      block !== sourceBlock && String(block.getFieldValue?.("NAME") || "").toLowerCase() === clean.toLowerCase()
+    );
+    return duplicate ? null : clean;
+  };
+  procedureMutatorArgumentBlock.deleteIntermediateVars_ = function () {};
+  procedureMutatorArgumentBlock.__ctNoGlobalVariableArguments = true;
+}
+
+// Khối gọi thủ tục cũng không được tạo VariableModel cho từng cổng tham số.
+for (const type of ["procedures_callnoreturn", "procedures_callreturn"]) {
+  const callBlock = Blockly.Blocks[type];
+  if (!callBlock || callBlock.__ctScopedArgumentsInstalled) continue;
+  // Ngăn serializer và menu biến coi tham số lời gọi là biến toàn cục.
+  callBlock.getVarModels = function () { return []; };
+  callBlock.setProcedureParameters_ = function (parameterNames, parameterIds) {
+    const names = [...(parameterNames || [])];
+    const ids = Array.isArray(parameterIds) ? [...parameterIds] : names.map((_, index) => `${this.id}_arg_${index}`);
+    if (ids.length !== names.length) throw new RangeError("Số ID tham số không khớp số lượng tham số.");
+
+    const definition = Blockly.Procedures.getDefinition(this.getProcedureCall(), this.workspace);
+    const mutatorIcon = definition?.getIcon?.(Blockly.icons?.MutatorIcon?.TYPE || "mutator");
+    const mutatorOpen = Boolean(mutatorIcon?.bubbleIsVisible?.());
+    if (!mutatorOpen) {
+      this.quarkConnections_ = {};
+      this.quarkIds_ = null;
+    } else {
+      this.setCollapsed?.(false);
+    }
+
+    if (names.join("\n") === (this.arguments_ || []).join("\n")) {
+      this.quarkIds_ = ids;
+      return;
+    }
+
+    if (!this.quarkIds_) {
+      this.quarkConnections_ = {};
+      this.quarkIds_ = [];
+    }
+    for (let index = 0; index < (this.arguments_ || []).length; index += 1) {
+      const input = this.getInput(`ARG${index}`);
+      const connection = input?.connection?.targetConnection;
+      if (!connection) continue;
+      const oldId = this.quarkIds_?.[index];
+      if (oldId) this.quarkConnections_[oldId] = connection;
+      if (mutatorOpen && oldId && !ids.includes(oldId)) {
+        connection.disconnect();
+        connection.getSourceBlock()?.bumpNeighbours();
+      }
+    }
+
+    this.arguments_ = names;
+    // Đây là metadata nội bộ, tuyệt đối không nằm trong workspace VariableMap.
+    this.argumentVarModels_ = names.map((name, index) => makeProcedureParameterModel(name, `${this.id}_arg_${index}`));
+    this.updateShape_?.();
+    this.quarkIds_ = ids;
+
+    for (let index = 0; index < names.length; index += 1) {
+      const paramId = ids[index];
+      const connection = paramId ? this.quarkConnections_?.[paramId] : null;
+      if (connection && !connection.reconnect(this, `ARG${index}`)) delete this.quarkConnections_[paramId];
+    }
+  };
+  callBlock.__ctScopedArgumentsInstalled = true;
 }
 
 // Đặt khối tham số THƯỜNG (không phải shadow) ngay trong chữ ký định nghĩa.
@@ -524,7 +731,8 @@ Blockly.Blocks["ct_procedure_parameter"] = {
 // Tên tham số được tạo theo vị trí trong từng hàm (arg0, arg1...), không dùng tên
 // biến Blockly nên biến toàn cục X và tham số X luôn độc lập.
 export function procedureArgumentCodeName(index) {
-  return `arg${Math.max(0, Number(index) || 0)}`;
+  // Prefix riêng pN; biến toàn cục của CT Robot EDU luôn được sinh thành v_*.
+  return `p${Math.max(0, Number(index) || 0)}`;
 }
 
 javascriptGenerator.forBlock["ct_procedure_parameter"] = block => {

@@ -4,7 +4,7 @@ import { generateIfElseChain } from "./controlFlowGenerator.js";
 import { javascriptGenerator } from "blockly/javascript";
 import { ANY_VALUE, VI_IF_MESSAGES, applyShadowDefaults, inlineValueInputs } from "./valueSlots.js";
 import { instrumentBlocklyGenerator, markBlockCode, unmarkedCode } from "./codeSourceMap.js";
-import { buildProgramDeclarations, varName, customProcedureCodeName } from "./programBlocks.js"; // đăng ký luôn các khối Logic/Điều khiển/Toán/Chữ/Biến/Danh sách
+import { buildProgramDeclarations, varName, customProcedureCodeName, procedureArgumentCodeName } from "./programBlocks.js"; // đăng ký luôn các khối Logic/Điều khiển/Toán/Chữ/Biến/Danh sách
 
 /*
 =========================================================
@@ -1294,20 +1294,21 @@ for (const type of Object.keys(Blockly.Blocks)) {
 }
 
 // Khối tự tạo chỉ là lệnh (không trả về giá trị), giống mục My Blocks của Scratch.
-// Tham số được biểu diễn bằng biến Blockly và truyền theo thứ tự trên khối gọi.
+// Tham số được biểu diễn bằng khối reporter riêng và truyền theo thứ tự trên khối gọi.
 javascriptGenerator.forBlock["procedures_defnoreturn"] = function (block, generator) {
   const name = customProcedureCppName(block.getFieldValue("NAME"));
-  const parameters = (block.getVarModels?.() || []).map(model => ({
-    id: model.getId(),
-    name: varName(block.workspace, model.getId()),
-  }));
-  // Template C++ giúp mỗi tham số nhận đúng kiểu dữ liệu từ khối gọi (số, chữ hoặc đúng/sai).
-  const templateTypes = parameters.map((_, index) => `typename CTArg${index}`);
-  const signature = parameters.map((param, index) => `${parameters.length ? `CTArg${index}` : ""} ${param.name}`).join(", ");
-  const templateLine = templateTypes.length ? `template <${templateTypes.join(", ")}>\n` : "";
-  const body = generator.statementToCode(block, "STACK");
-  const prototype = `${templateLine}void ${name}(${signature});`;
-  const definition = `// Khối tự tạo: ${String(block.getFieldValue("NAME") || "").replace(/[\r\n]/g, " ")}\n${templateLine}void ${name}(${signature}) {\n${body}}\n`;
+  const parameterCount = (block.arguments_ || []).length;
+  // p0, p1... là tên cục bộ của hàm, hoàn toàn tách biệt với biến toàn cục v_*.
+  // Mỗi tham số có kiểu template riêng để nhận được số, chữ hoặc logic mà không ép kiểu.
+  const parameterNames = Array.from({ length: parameterCount }, (_, index) => procedureArgumentCodeName(index));
+  const templateTypes = parameterNames.map((_, index) => `P${index}`);
+  const parameters = parameterNames.map((parameter, index) => `P${index} ${parameter}`);
+  const templateDeclaration = templateTypes.map(type => `typename ${type}`).join(", ");
+  const templateLine = templateTypes.length ? `template <${templateDeclaration}>\n` : "";
+  const signature = `void ${name}(${parameters.join(", ")})`;
+  const body = block.getInput("STACK") ? generator.statementToCode(block, "STACK") : "";
+  const prototype = `${templateLine}${signature};`;
+  const definition = `// Khối tự tạo: ${String(block.getFieldValue("NAME") || "").replace(/[\r\n]/g, " ")}\n${templateLine}${signature} {\n${body}}\n`;
   if (activeCustomProcedureDefinitions) {
     activeCustomProcedureDefinitions.push({
       prototype,
@@ -1319,7 +1320,7 @@ javascriptGenerator.forBlock["procedures_defnoreturn"] = function (block, genera
 
 javascriptGenerator.forBlock["procedures_callnoreturn"] = function (block, generator) {
   const name = customProcedureCppName(block.getFieldValue("NAME"));
-  const count = (block.arguments_ || block.getVars?.() || []).length;
+  const count = (block.arguments_ || []).length;
   const args = Array.from({ length: count }, (_, index) =>
     generator.valueToCode(block, `ARG${index}`, generator.ORDER_NONE) || "0"
   );
@@ -1341,20 +1342,20 @@ export function generateProgram(workspace) {
     ]);
 
     const declarations = buildProgramDeclarations(workspace);
-    const customPrototypes = activeCustomProcedureDefinitions.map(item => item.prototype);
-    const customDefinitions = activeCustomProcedureDefinitions.map(item => item.definition);
+    const procedurePrototypes = activeCustomProcedureDefinitions.map(item => item.prototype).join("\n");
+    const procedureDefinitions = activeCustomProcedureDefinitions.map(item => item.definition).join("\n");
+
     const eventPrototypes = [];
     const eventDefinitions = [];
     for (const name of names) {
       eventPrototypes.push(`void ev_${name}();`);
-      const body = eventRegistry.receivers[name] || ""; // PHÁT không có KHI NHẬN thì hàm rỗng
+      const body = eventRegistry.receivers[name] || "";
       eventDefinitions.push(`void ev_${name}() {\n${body}}\n`);
     }
 
-    const prototypes = [...customPrototypes, ...eventPrototypes].join("\n");
-    const definitions = [...customDefinitions, ...eventDefinitions].join("\n");
-    const functions = [declarations, prototypes, definitions].filter(Boolean).join("\n\n");
-    return { main, functions };
+    const sections = [declarations, procedurePrototypes, procedureDefinitions,
+      eventPrototypes.join("\n"), eventDefinitions.join("\n")].filter(Boolean);
+    return { main, functions: sections.join("\n\n") };
   } finally {
     eventRegistry = null;
     activeCustomProcedureDefinitions = null;

@@ -11,7 +11,7 @@ import { PROGRAM_CPP_HELPERS, PROGRAM_PY_HELPERS, PROGRAM_HELPER_USED } from "..
 import { buildPythonOutput } from "../src/pythonGenerator.js";
 import { buildArduinoSketch, profileToConfig } from "../src/hardwareProfiles.js";
 import { unmarkedCode } from "../src/codeSourceMap.js";
-import { evaluateProgramValue, runProgramStatement, isProgramValueType, toNumber, toText, procedureParameterRuntimeKey } from "../src/simulatorPrograms.js";
+import { evaluateProgramValue, runProgramStatement, isProgramValueType, toNumber, toText, procedureParameterRuntimeKey, withProcedureArguments } from "../src/simulatorPrograms.js";
 
 const num = v => `<shadow type="math_number"><field name="NUM">${v}</field></shadow>`;
 const txt = v => `<shadow type="ct_text"><field name="TEXT">${v}</field></shadow>`;
@@ -90,6 +90,21 @@ const CUSTOM_PROCEDURE = `
     </statement>
   </block>`;
 
+test("tham số mô phỏng có phạm vi riêng và khôi phục đúng khi gọi lồng/đệ quy", () => {
+  const definition = { id: "procedure-A" };
+  const key = procedureParameterRuntimeKey(definition, 0);
+  const vars = { [key]: 10 };
+  const nested = withProcedureArguments(definition, [20], vars, () => {
+    assert.equal(vars[key], 20);
+    return withProcedureArguments(definition, [30], vars, () => vars[key]);
+  });
+  assert.equal(nested, 30);
+  assert.equal(vars[key], 10, "giá trị ở phạm vi ngoài được khôi phục sau lần gọi lồng");
+  const otherKey = procedureParameterRuntimeKey({ id: "procedure-B" }, 0);
+  assert.notEqual(key, otherKey, "hai hàm có tham số X không dùng chung vùng nhớ");
+  assert.equal(Object.keys(vars).filter(name => name.startsWith("__ct_procedure_")).length, 1);
+});
+
 test("Khối của tôi: tạo khối lệnh, thêm tham số, gọi lại và dịch sang C++/Python", async () => {
   const ws = load(CUSTOM_PROCEDURE);
   await Promise.resolve();
@@ -116,27 +131,31 @@ test("Khối của tôi: tạo khối lệnh, thêm tham số, gọi lại và d
   const { main, functions } = generateProgram(ws);
   const cleanMain = unmarkedCode(main);
   const cleanFunctions = unmarkedCode(functions);
-  const functionName = cleanFunctions.match(/void (f_[A-Za-z0-9_]+)\(CTArg0 arg0\);/)?.[1];
+  const functionName = cleanFunctions.match(/void (f_[A-Za-z0-9_]+)\(P0 p0\);/)?.[1];
   assert.ok(functionName, cleanFunctions);
   assert.ok(functionName.length <= 16, `tên hàm cần ngắn gọn: ${functionName}`);
-  assert.match(cleanFunctions, /template <typename CTArg0>/);
-  assert.ok(cleanFunctions.includes(`void ${functionName}(CTArg0 arg0) {`));
-  assert.ok(cleanFunctions.includes("delay(arg0);"));
+  assert.match(cleanFunctions, /template <typename P0>/);
+  assert.ok(cleanFunctions.includes(`void ${functionName}(P0 p0) {`));
+  assert.ok(cleanFunctions.includes("delay(p0);"));
   assert.doesNotMatch(cleanFunctions, /float v_thoi_gian = 0;/, "tham số không bị khai báo thành biến toàn cục");
   assert.ok(cleanMain.includes(`${functionName}(250);`));
 
   const sketch = buildArduinoSketch(profileToConfig("esp32-devkit"), main, functions);
-  assert.ok(unmarkedCode(sketch).includes(`template <typename CTArg0>\nvoid ${functionName}(CTArg0 arg0)`));
+  assert.ok(unmarkedCode(sketch).includes(`template <typename P0>\nvoid ${functionName}(P0 p0)`));
 
   const py = buildPythonOutput(profileToConfig("esp32-devkit"), main, functions).code;
-  assert.ok(py.includes(`def ${functionName}(arg0):`));
-  assert.ok(py.includes("delay(arg0)"));
+  assert.ok(py.includes(`def ${functionName}(p0):`));
+  assert.ok(py.includes("delay(p0)"));
+  assert.doesNotMatch(py, /CHƯA CHUYỂN ĐƯỢC SANG PYTHON: template/);
   assert.ok(py.includes(`${functionName}(250)`));
   const compiled = pyCompile(py);
   assert.equal(compiled.status, 0, compiled.stderr);
 
-  // XML do Blockly xuất ra phải giữ định nghĩa, tham số và lời gọi khi mở lại dự án.
+  // Tham số không phải biến Blockly và không được xuất vào mục <variables>.
+  assert.equal(ws.getAllVariables().length, 0, "thêm tham số không tạo biến toàn cục");
+  // XML phải giữ định nghĩa/tham số/lời gọi nhưng không sinh biến giả cho tham số.
   const savedXml = Blockly.Xml.domToPrettyText(Blockly.Xml.workspaceToDom(ws));
+  assert.doesNotMatch(savedXml, /<variables>/, "tham số không được lưu như biến toàn cục");
   const reopened = load(savedXml.replace(/^<xml[^>]*>|<\/xml>$/g, ""));
   await Promise.resolve();
   const reopenedDefinition = reopened.getBlocksByType("procedures_defnoreturn", false)[0];
@@ -144,10 +163,95 @@ test("Khối của tôi: tạo khối lệnh, thêm tham số, gọi lại và d
   assert.ok(reopenedParameter && !reopenedParameter.isShadow(),
     "khối tham số thường trên chữ ký vẫn xuất hiện sau khi lưu và mở lại dự án");
   const reopenedOutput = generateProgram(reopened);
-  assert.ok(unmarkedCode(reopenedOutput.functions).includes(`void ${functionName}(CTArg0 arg0);`));
+  assert.ok(unmarkedCode(reopenedOutput.functions).includes(`void ${functionName}(P0 p0);`));
   assert.ok(unmarkedCode(reopenedOutput.main).includes(`${functionName}(250);`));
 });
 
+
+test("thêm nhiều tham số bằng mutator không tạo biến toàn cục và mã C++ hợp lệ", async () => {
+  const ws = new Blockly.Workspace();
+  const definition = ws.newBlock("procedures_defnoreturn");
+  definition.setFieldValue("khoi moi", "NAME");
+  assert.equal(ws.getAllVariables().length, 0);
+
+  // Mô phỏng thao tác thêm X, Y, Z trong bánh răng của khối TẠO KHỐI.
+  const mutatorWorkspace = new Blockly.Workspace();
+  const container = definition.decompose(mutatorWorkspace);
+  let previous = null;
+  for (const name of ["X", "Y", "Z"]) {
+    const argument = mutatorWorkspace.newBlock("procedures_mutatorarg");
+    argument.setFieldValue(name, "NAME");
+    if (previous) previous.nextConnection.connect(argument.previousConnection);
+    else container.getInput("STACK").connection.connect(argument.previousConnection);
+    previous = argument;
+  }
+  definition.compose(container);
+  assert.deepEqual(definition.arguments_, ["X", "Y", "Z"]);
+  assert.equal(ws.getAllVariables().length, 0, "mutator thêm tham số chỉ thay đổi danh sách tham số cục bộ");
+  const contextMenuOptions = [];
+  definition.customContextMenu(contextMenuOptions);
+  assert.doesNotMatch(contextMenuOptions.map(option => option.text).join(" | "), /tạo biến|biến lấy giá trị/i,
+    "menu chuột phải không gợi ý tạo biến toàn cục từ tham số cục bộ");
+
+  const call = ws.newBlock("procedures_callnoreturn");
+  call.renameProcedure("", "khoi moi");
+  call.setProcedureParameters_(definition.arguments_, definition.paramIds_);
+  assert.equal(ws.getAllVariables().length, 0, "khối gọi cũng không tạo VariableModel toàn cục");
+
+  // Gắn thân hàm dùng p0 và lời gọi có ba đối số.
+  const wait = ws.newBlock("ct_wait");
+  definition.getInput("STACK").connection.connect(wait.previousConnection);
+  const parameter = ws.newBlock("ct_procedure_parameter");
+  parameter.parameterIndex_ = 0;
+  parameter.parameterName_ = "X";
+  parameter.procedureName_ = "khoi moi";
+  parameter.procedureId_ = definition.id;
+  wait.getInput("SECONDS").connection.connect(parameter.outputConnection);
+  for (let index = 0; index < 3; index += 1) {
+    const input = call.getInput(`ARG${index}`);
+    const value = ws.newBlock("math_number");
+    value.setFieldValue(String(index + 1), "NUM");
+    input.connection.connect(value.outputConnection);
+  }
+  const start = ws.newBlock("ct_when_started");
+  start.getInput("DO").connection.connect(call.previousConnection);
+
+  const { main, functions } = generateProgram(ws);
+  const cppFunctions = unmarkedCode(functions);
+  const functionSignature = "void f_khoi_moi(P0 p0, P1 p1, P2 p2)";
+  assert.match(cppFunctions, /template <typename P0, typename P1, typename P2>/);
+  assert.ok(cppFunctions.includes(`${functionSignature};`));
+  assert.ok(cppFunctions.includes(`${functionSignature} {`));
+  assert.match(cppFunctions, /delay\(\(p0\) \* 1000\);/);
+  assert.doesNotMatch(cppFunctions, /\bv_[xyz]\b|float v_[xyz]\s*=/, "tham số không sinh tên/khai báo biến toàn cục");
+  assert.match(unmarkedCode(main), /f_khoi_moi\(1, 2, 3\);/);
+
+  // Kiểm tra C++11 thật: template nhiều tham số phải có cú pháp hợp lệ.
+  if (!spawnSync("g++", ["--version"], { encoding: "utf-8" }).error) {
+    const dir = mkdtempSync(join(tmpdir(), "ct-procedure-"));
+    const stub = readFileSync(new URL("./fixtures/arduino_stub.h", import.meta.url), "utf-8");
+    writeFileSync(join(dir, "stub.h"), stub);
+    writeFileSync(join(dir, "test.cpp"), `#include \"stub.h\"\n${cppFunctions}\nint main() {\n${unmarkedCode(main)}\n  return 0;\n}\n`);
+    const build = spawnSync("g++", ["-std=c++11", "-Wall", "-Wno-unused-function", "-o", join(dir, "test"), join(dir, "test.cpp")], { encoding: "utf-8" });
+    assert.equal(build.status, 0, build.stderr);
+  }
+
+  const py = buildPythonOutput(profileToConfig("esp32-devkit"), main, functions).code;
+  assert.match(py, /def f_khoi_moi\(p0, p1, p2\):/);
+  assert.match(py, /delay\(\(p0\) \* 1000\)/);
+  assert.doesNotMatch(py, /CHƯA CHUYỂN ĐƯỢC SANG PYTHON/);
+  const pyResult = pyCompile(py);
+  assert.equal(pyResult.status, 0, pyResult.stderr);
+
+  const savedXml = Blockly.Xml.domToPrettyText(Blockly.Xml.workspaceToDom(ws));
+  assert.doesNotMatch(savedXml, /<variables>/, "XML không lưu X, Y, Z thành biến toàn cục");
+  const reopened = load(savedXml.replace(/^<xml[^>]*>|<\/xml>$/g, ""));
+  assert.deepEqual(reopened.getBlocksByType("procedures_defnoreturn", false)[0].arguments_, ["X", "Y", "Z"]);
+  assert.equal(reopened.getAllVariables().length, 0);
+  ws.dispose();
+  mutatorWorkspace.dispose();
+  reopened.dispose();
+});
 
 test("tham số X độc lập với biến toàn cục X và tham số X của hàm khác", async () => {
   const xml = `<variables><variable id="global_x">X</variable></variables>
@@ -165,9 +269,10 @@ test("tham số X độc lập với biến toàn cục X và tham số X của 
   const { main, functions } = generateProgram(ws);
   const f = unmarkedCode(functions);
   const m = unmarkedCode(main);
+  assert.deepEqual(ws.getAllVariables().map(variable => variable.name), ["X"], "chỉ còn biến toàn cục do người dùng thực sự tạo");
   assert.match(f, /float v_x = 0;/, "biến toàn cục X vẫn được khai báo riêng");
-  assert.match(f, /void f_ham_a\(CTArg0 arg0\) \{\s*delay\(arg0\);/);
-  assert.match(f, /void f_ham_b\(CTArg0 arg0\) \{\s*delay\(arg0\);/);
+  assert.match(f, /void f_ham_a\(P0 p0\) \{\s*delay\(p0\);/);
+  assert.match(f, /void f_ham_b\(P0 p0\) \{\s*delay\(p0\);/);
   assert.match(f, /v_x = 3;/, "biến toàn cục X dùng bên trong hàm vẫn được sinh mã riêng");
   assert.match(m, /f_ham_a\(100\);/);
   assert.match(m, /f_ham_b\(200\);/);
@@ -427,4 +532,20 @@ test("khối THOÁT/BỎ QUA cảnh báo khi đặt ngoài vòng lặp, hết c�
   const loop = ws.newBlock("ct_while");
   loop.getInput("DO").connection.connect(brk.previousConnection);
   assert.equal(brk.getSurroundParent().type, "ct_while");
+});
+
+
+test("giao diện Blockly dùng tiếng Việt cho thao tác và xóa nhiều khối", () => {
+  assert.equal(Blockly.Msg.DELETE_BLOCK, "Xóa khối");
+  assert.equal(Blockly.Msg.DELETE_X_BLOCKS, "Xóa %1 khối");
+  assert.equal(Blockly.Msg.UNDO, "Hoàn tác");
+  assert.equal(Blockly.Msg.REDO, "Làm lại");
+  assert.equal(Blockly.Msg.PROCEDURES_DEFNORETURN_TITLE, "TẠO KHỐI");
+  assert.match(Blockly.Msg.PROCEDURES_CALLNORETURN_TOOLTIP, /khối lệnh do bạn tự tạo/);
+});
+
+test("header mã Arduino hiển thị MÃ BIÊN DỊCH", () => {
+  const src = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf-8");
+  assert.match(src, /MÃ BIÊN DỊCH/);
+  assert.doesNotMatch(src, /MÃ ARDUINO/);
 });

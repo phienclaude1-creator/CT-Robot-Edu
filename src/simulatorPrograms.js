@@ -10,6 +10,32 @@
 
 export const MAX_LOOP_ITERATIONS = 100; // mô phỏng không có cảm biến thật nên chặn vòng lặp vô hạn
 
+/** Khóa runtime riêng cho từng tham số của từng định nghĩa khối tự tạo. */
+export const procedureParameterRuntimeKey = (definition, index) => {
+  const ownerId = String(definition?.id || definition?.getFieldValue?.("NAME") || "unknown");
+  const safeIndex = Math.max(0, Math.trunc(Number(index) || 0));
+  return `__ct_procedure_${ownerId}_arg_${safeIndex}`;
+};
+
+/** Gán tham số trong phạm vi một lần gọi và luôn khôi phục giá trị trước đó. */
+export function withProcedureArguments(definition, values, variables, runBody) {
+  const keys = values.map((_, index) => procedureParameterRuntimeKey(definition, index));
+  const previous = keys.map(key => ({
+    key,
+    hadValue: Object.prototype.hasOwnProperty.call(variables, key),
+    value: variables[key],
+  }));
+  try {
+    keys.forEach((key, index) => { variables[key] = values[index]; });
+    return runBody();
+  } finally {
+    for (const saved of previous) {
+      if (saved.hadValue) variables[saved.key] = saved.value;
+      else delete variables[saved.key];
+    }
+  }
+}
+
 export const toNumber = value => {
   if (typeof value === "boolean") return value ? 1 : 0;
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
@@ -52,7 +78,20 @@ export function evaluateProgramValue(block, ev) {
   const text = name => toText(any(name));
 
   switch (block.type) {
-    case "ct_procedure_parameter": return ev.getVar(block.parameterId_);
+    case "ct_procedure_parameter": {
+      // Tham số là cục bộ của định nghĩa TẠO KHỐI, không phải biến Blockly toàn cục.
+      let owner = block.getParent?.();
+      while (owner && owner.type !== "procedures_defnoreturn") owner = owner.getParent?.();
+      if (!owner) return 0;
+      if ((block.procedureId_ && block.procedureId_ !== owner.id) ||
+          (!block.procedureId_ && block.procedureName_ && block.procedureName_ !== owner.getFieldValue?.("NAME"))) return 0;
+      const names = owner.arguments_ || (owner.getVarModels?.() || []).map(model => model.name);
+      const index = Number.isInteger(block.parameterIndex_) && block.parameterIndex_ >= 0
+        ? block.parameterIndex_
+        : names.indexOf(block.parameterName_);
+      if (index < 0 || index >= names.length) return 0;
+      return ev.getVar(procedureParameterRuntimeKey(owner, index));
+    }
     case "ct_text": return block.getFieldValue("TEXT") ?? "";
     case "ct_join": return text("A") + text("B");
     case "ct_text_length": return text("TEXT").length;

@@ -180,3 +180,14 @@ test("AI nhận diện chân STM32 dạng PAx/PBx, chân đã dùng và giới h
   const bkResult = lint(tree(n("ct_when_started", { s: { DO: keyAsAdc } })), bkContext);
   assert.ok(bkResult.some(item => item.blockId === keyAsAdc.id && item.rule === "pin-mode-unsupported"));
 });
+
+
+test("giải thích khối tự tạo dùng tên tiếng Việt thay cho tên kỹ thuật Blockly", () => {
+  const definition = n("procedures_defnoreturn", { f: { NAME: "khoi_moi" } });
+  const call = n("procedures_callnoreturn", { f: { NAME: "khoi_moi" } });
+  const parameter = n("ct_procedure_parameter", { f: { LABEL: "X" }, value: true });
+  assert.match(describe(definition), /Định nghĩa khối tự tạo.*khoi_moi/);
+  assert.match(describe(call), /Gọi khối.*khoi_moi/);
+  assert.match(describe(parameter), /tham số.*X/i);
+  assert.doesNotMatch(describe(definition), /procedures_defnoreturn/);
+});
